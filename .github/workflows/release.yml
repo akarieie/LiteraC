@@ -33,15 +33,13 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test tool
       - run: flutter analyze
       - run: flutter test
-      - run: npm ci && npm test
-        working-directory: functions
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
       - run: npm ci
         working-directory: rules-test
-      - run: ./rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-reading-circle 'cd rules-test && npm test && cd .. && node --test functions/test/integration.cjs'
+      - run: ./rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-reading-circle 'cd rules-test && npm test'
   build:
     needs: validate
     environment: pilot

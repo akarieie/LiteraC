@@ -52,24 +52,18 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Build Spark-connected Android APK
+        run: flutter build apk --debug --dart-define-from-file=config/reading-1eb24.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reading-circle-spark-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: coverage
           path: coverage/lcov.info
-  backend:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: functions/package-lock.json
-      - run: npm ci
-        working-directory: functions
-      - run: npm test
-        working-directory: functions
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -84,6 +78,4 @@ jobs:
           java-version: '21'
       - run: npm ci
         working-directory: rules-test
-      - run: npm ci && npm run build
-        working-directory: functions
-      - run: ./rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-reading-circle 'cd rules-test && npm test && cd .. && node --test functions/test/integration.cjs'
+      - run: ./rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-reading-circle 'cd rules-test && npm test'

@@ -20,7 +20,7 @@ The first milestone uses **one Android app with two account roles**. Separate st
 - Student reading screen, adjustable text size, vocabulary notes, quizzes and result history.
 - Teacher class creation, joining codes, enrollment approval, material authoring for Grades 7–10, assignment and individual results.
 - Published material records are immutable; create another material to revise content.
-- Firebase Authentication, server-side grading, ownership checks, transactions to prevent duplicate attempts, and client-write restrictions.
+- Firebase Spark Authentication and Firestore, teacher-device grading, ownership rules, immutable submissions and transactions to prevent duplicate results. Connected students wait for their teacher to open/refresh the app before seeing a score.
 - GitHub Actions analysis, tests, demo APK upload, and a separate signed pilot build.
 
 ## Not yet implemented
@@ -34,10 +34,8 @@ flutter pub get
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test --coverage
-npm --prefix functions ci
-npm --prefix functions test
 npm --prefix rules-test ci
-./rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-reading-circle 'cd rules-test && npm test && cd .. && node --test functions/test/integration.cjs'
+./rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-reading-circle 'cd rules-test && npm test'
 ```
 
 See [Firebase setup](docs/FIREBASE.md), [CI/CD setup](docs/CI_CD.md), and [implementation status](docs/STATUS.md).
@@ -45,8 +43,8 @@ See [Firebase setup](docs/FIREBASE.md), [CI/CD setup](docs/CI_CD.md), and [imple
 ## Project layout
 
 - `lib/`: Flutter screens, domain types, memory and Firebase repositories.
-- `functions/`: TypeScript callable endpoints, grading and unit tests.
-- `firestore.rules`: all client writes denied; selected reads by ownership.
+- `functions/`: historical Functions backend; unused and excluded from deployment in the Spark version.
+- `firestore.rules`: validated student submissions and teacher-only authoring, enrollment, assignment and grading.
 - `rules-test/`: Firestore emulator access tests.
 - `tool/`: Android scaffold and release configuration scripts.
 - `.github/workflows/`: automated checks and signed pilot build.
@@ -77,9 +75,13 @@ See [login behavior and test plan](docs/LOGIN.md).
 ## Core workflows
 
 - Material preview, question preview, optional vocabulary notes, grade and difficulty filters.
-- Teacher assignments for a whole class or one enrolled student, with optional due dates. Server transactions enforce membership/ownership and avoid duplicate assignments.
+- Teacher assignments for a whole class or one enrolled student, with optional due dates. Firestore Security Rules enforce membership/ownership; immutable deterministic assignment IDs prevent duplicates.
 - Student To do / Overdue / Completed task filters and score history. Overdue tasks remain available.
 - Named student rosters and recent skill evidence grouped by grade, language and teacher-selected difficulty.
 - Rule-based suggested practice from the latest three distinct-passage first attempts, with at least five answered questions for a skill. Suggestions exclude existing assignments and completed materials. Teachers review and explicitly confirm; the app does not diagnose or automatically increase difficulty.
 
 See [core feature test guide](docs/CORE_FEATURES.md). CI attaches actual sample-only renders as `core-screen-previews` and the current demo APK as `reading-circle-demo-apk`.
+
+## Spark connected build
+
+Use CI artifact **reading-circle-spark-apk** for `reading-1eb24`. The app configuration is included; the project owner must enable email/password login, create the database/accounts/profiles, and deploy rules/indexes first. See [setup and teacher-device grading](docs/FIREBASE.md). Keep the project on Spark without a linked billing account. A student submission waits for the teacher to open/refresh the workspace; refresh the student app afterward to see the result. The demo artifact still uses sample accounts and immediate in-memory grading.

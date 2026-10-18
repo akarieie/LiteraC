@@ -1,24 +1,16 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import 'dart:math';
+import 'grading.dart';
 import 'domain.dart';
 import 'auth.dart';
 
 class FirebaseReadingRepository implements ReadingRepository {
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
-  final _functions = FirebaseFunctions.instance;
   ReaderUser? _user;
   @override
   bool get isDemo => false;
-  Future<dynamic> _call(String name, Map<String, dynamic> data) async {
-    try {
-      return (await _functions.httpsCallable(name).call<dynamic>(data)).data;
-    } on FirebaseFunctionsException catch (e) {
-      throw StateError(e.message ?? 'Could not complete this action.');
-    }
-  }
-
   @override
   Future<ReaderUser?> currentUser() async {
     final authUser = await _auth.authStateChanges().first;
@@ -108,7 +100,9 @@ class FirebaseReadingRepository implements ReadingRepository {
     difficulty: m['difficulty'] as String? ?? 'Introductory',
     language: m['language'] as String? ?? 'English',
     createdAt: DateTime.fromMillisecondsSinceEpoch(
-      (m['createdAtMs'] as num).toInt(),
+      m['createdAt'] is Timestamp
+          ? (m['createdAt'] as Timestamp).millisecondsSinceEpoch
+          : (m['createdAtMs'] as num).toInt(),
     ),
   );
   @override
@@ -127,6 +121,11 @@ class FirebaseReadingRepository implements ReadingRepository {
         .collection('assignments')
         .where(field, isEqualTo: _user!.id)
         .get();
+    final submissions = await _db
+        .collection('submissions')
+        .where(field, isEqualTo: _user!.id)
+        .get();
+    final submitted = submissions.docs.map((d) => d.id).toSet();
     // Assignment snapshots contain only student-visible material content.
     return docs.docs.map((d) {
       final m = d.data();
@@ -138,6 +137,7 @@ class FirebaseReadingRepository implements ReadingRepository {
         ),
         m['studentId'] as String,
         classId: m['classId'] as String? ?? '',
+        submitted: submitted.contains(d.id),
         dueAt: m['dueAtMs'] == null
             ? null
             : DateTime.fromMillisecondsSinceEpoch(
@@ -149,6 +149,7 @@ class FirebaseReadingRepository implements ReadingRepository {
 
   @override
   Future<List<ReadingResult>> results() async {
+    if (_user!.role == UserRole.teacher) await _gradePending();
     final field = _user!.role == UserRole.teacher ? 'teacherId' : 'studentId';
     final docs = await _db
         .collection('attempts')
@@ -180,7 +181,23 @@ class FirebaseReadingRepository implements ReadingRepository {
 
   @override
   Future<void> requestJoin(String code) async {
-    await _call('requestJoin', {'code': code.trim().toUpperCase()});
+    final roomCode = await _db
+        .collection('classCodes')
+        .doc(code.trim().toUpperCase())
+        .get();
+    if (!roomCode.exists) throw StateError('Class code not found.');
+    final c = roomCode.data()!;
+    final classId = c['classId'] as String;
+    final ref = _db.collection('joinRequests').doc('${classId}_${_user!.id}');
+    await _db.runTransaction((tx) async {
+      if ((await tx.get(ref)).exists) return;
+      tx.set(ref, {
+        'classId': classId,
+        'studentId': _user!.id,
+        'teacherId': c['teacherId'],
+        'name': _user!.name,
+      });
+    });
   }
 
   @override
@@ -202,12 +219,56 @@ class FirebaseReadingRepository implements ReadingRepository {
 
   @override
   Future<void> approveJoin(String classId, String studentId) async {
-    await _call('approveJoin', {'classId': classId, 'studentId': studentId});
+    final room = _db.collection('classes').doc(classId);
+    final request = _db.collection('joinRequests').doc('${classId}_$studentId');
+    await _db.runTransaction((tx) async {
+      final c = (await tx.get(room)).data()!;
+      final j = (await tx.get(request)).data();
+      if (j == null) throw StateError('This request is no longer waiting.');
+      final students = List<String>.from(c['students'] as List);
+      if (students.length >= 100)
+        throw StateError('Class limit is 100 students.');
+      if (!students.contains(studentId)) students.add(studentId);
+      tx.update(room, {
+        'students': students,
+        'studentNames': {
+          ...Map<String, dynamic>.from(c['studentNames'] as Map),
+          studentId: j['name'],
+        },
+      });
+      tx.delete(request);
+    });
   }
 
   @override
   Future<void> createClass(String name) async {
-    await _call('createClass', {'name': name});
+    name = name.trim();
+    if (name.isEmpty || name.length > 100)
+      throw StateError('Enter a class name up to 100 characters.');
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final random = Random.secure();
+    for (var retry = 0; retry < 5; retry++) {
+      final code = List.generate(
+        8,
+        (_) => alphabet[random.nextInt(alphabet.length)],
+      ).join();
+      final room = _db.collection('classes').doc();
+      final codeRef = _db.collection('classCodes').doc(code);
+      final created = await _db.runTransaction((tx) async {
+        if ((await tx.get(codeRef)).exists) return false;
+        tx.set(room, {
+          'teacherId': _user!.id,
+          'name': name,
+          'code': code,
+          'students': <String>[],
+          'studentNames': <String, String>{},
+        });
+        tx.set(codeRef, {'teacherId': _user!.id, 'classId': room.id});
+        return true;
+      });
+      if (created) return;
+    }
+    throw StateError('Could not create a class code. Try again.');
   }
 
   @override
@@ -217,11 +278,44 @@ class FirebaseReadingRepository implements ReadingRepository {
     String? studentId,
     DateTime? dueAt,
   }) async {
-    await _call('assignMaterial', {
-      'materialId': materialId,
-      'classId': classId,
-      'studentId': ?studentId,
-      'dueAtMs': ?dueAt?.millisecondsSinceEpoch,
+    final room = (await _db.collection('classes').doc(classId).get()).data()!;
+    final material = (await _db.collection('materials').doc(materialId).get())
+        .data()!;
+    final enrolled = List<String>.from(room['students'] as List);
+    if (studentId != null && !enrolled.contains(studentId))
+      throw StateError('Student is not enrolled.');
+    final targets = studentId == null ? enrolled : [studentId];
+    if (targets.isEmpty)
+      throw StateError('Approve a student before assigning.');
+    if (dueAt != null &&
+        (!dueAt.isAfter(DateTime.now()) ||
+            dueAt.isAfter(DateTime.now().add(const Duration(days: 366))))) {
+      throw StateError('Choose a future due date within 366 days.');
+    }
+    final refs = targets
+        .map(
+          (id) =>
+              _db.collection('assignments').doc('${classId}_${materialId}_$id'),
+        )
+        .toList();
+    await _db.runTransaction((tx) async {
+      final existing = <bool>[];
+      for (final ref in refs) {
+        existing.add((await tx.get(ref)).exists);
+      }
+      if (existing.every((e) => e))
+        throw StateError('The selected students already have this passage.');
+      for (var i = 0; i < refs.length; i++) {
+        if (existing[i]) continue;
+        tx.set(refs[i], {
+          'teacherId': _user!.id,
+          'studentId': targets[i],
+          'classId': classId,
+          'materialId': materialId,
+          'material': material,
+          'dueAtMs': dueAt?.millisecondsSinceEpoch,
+        });
+      }
     });
   }
 
@@ -231,15 +325,65 @@ class FirebaseReadingRepository implements ReadingRepository {
     List<int> answers,
     String submissionId,
   ) async {
-    final m = Map<String, dynamic>.from(
-      await _call('submitQuiz', {
-            'assignmentId': task.id,
-            'answers': answers,
-            'submissionId': submissionId,
-          })
-          as Map,
-    );
-    return _result(m['id'] as String, m);
+    final attempt = _db.collection('attempts').doc(task.id);
+    final previous = await attempt.get();
+    if (previous.exists) return _result(previous.id, previous.data()!);
+    final assignment = (await _db.collection('assignments').doc(task.id).get())
+        .data()!;
+    if (answers.length != task.material.questions.length ||
+        answers.any((a) => a < 0 || a > 2)) {
+      throw StateError('Answer every question before submitting.');
+    }
+    final ref = _db.collection('submissions').doc(task.id);
+    await _db.runTransaction((tx) async {
+      if ((await tx.get(ref)).exists) return;
+      tx.set(ref, {
+        'assignmentId': task.id,
+        'studentId': _user!.id,
+        'teacherId': assignment['teacherId'],
+        'answers': answers,
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+    throw const SubmissionPending();
+  }
+
+  // Only the authenticated teacher can read keys and create graded records.
+  // A transaction atomically records one result and closes the pending submission.
+  Future<void> _gradePending() async {
+    final pending = await _db
+        .collection('submissions')
+        .where('teacherId', isEqualTo: _user!.id)
+        .where('status', isEqualTo: 'pending')
+        .limit(100)
+        .get();
+    for (final doc in pending.docs) {
+      await _db.runTransaction((tx) async {
+        final submission = (await tx.get(doc.reference)).data()!;
+        if (submission['status'] != 'pending') return;
+        final ref = _db.collection('attempts').doc(doc.id);
+        final existing = await tx.get(ref);
+        if (existing.exists) return;
+        final assignment = (await tx.get(
+          _db.collection('assignments').doc(doc.id),
+        )).data()!;
+        final key = (await tx.get(
+          _db.collection('answerKeys').doc(assignment['materialId'] as String),
+        )).data()!;
+        final result = gradeSubmission(
+          assignment,
+          List<int>.from(submission['answers'] as List),
+          key,
+        );
+        tx.set(ref, {
+          ...result,
+          'assignmentId': doc.id,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        tx.update(doc.reference, {'status': 'graded'});
+      });
+    }
   }
 
   @override
@@ -253,15 +397,23 @@ class FirebaseReadingRepository implements ReadingRepository {
     required List<String> explanations,
     Map<String, String> vocabulary = const {},
   }) async {
-    await _call('publishMaterial', {
-      'title': title,
-      'passage': passage,
+    final ref = _db.collection('materials').doc();
+    final batch = _db.batch();
+    batch.set(ref, {
+      'teacherId': _user!.id,
+      'title': title.trim(),
+      'passage': passage.trim(),
       'grade': grade,
       'difficulty': difficulty,
+      'language': 'English',
       'questions': questions.map((q) => q.toMap()).toList(),
-      'keys': keys,
-      'explanations': explanations,
       'vocabulary': vocabulary,
     });
+    batch.set(_db.collection('answerKeys').doc(ref.id), {
+      'teacherId': _user!.id,
+      'keys': keys,
+      'explanations': explanations,
+    });
+    await batch.commit();
   }
 }

@@ -1,3 +1,5 @@
+> **Spark connected mode:** after a student submits, the task shows Awaiting grading. The teacher must open or refresh the workspace to grade, then the student refreshes to view the result. Demo mode still grades immediately. See [Firebase setup](FIREBASE.md). Functions-era server references below describe the older implementation; the current enforcement is Firestore Security Rules and teacher-device transactions.
+
 # Core features and demo test guide
 
 ## Teacher → student → teacher
