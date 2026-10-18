@@ -33,16 +33,25 @@ class ReadingMaterial {
     required this.difficulty,
     required this.questions,
     this.vocabulary = const {},
+    this.language = 'English',
   });
-  final String id, title, passage, difficulty;
+  final String id, title, passage, difficulty, language;
   final int grade;
   final List<ReadingQuestion> questions;
   final Map<String, String> vocabulary;
 }
 
 class ReadingTask {
-  const ReadingTask(this.id, this.material, this.studentId);
+  const ReadingTask(
+    this.id,
+    this.material,
+    this.studentId, {
+    this.classId = '',
+    this.dueAt,
+  });
   final String id, studentId;
+  final String classId;
+  final DateTime? dueAt;
   final ReadingMaterial material;
 }
 
@@ -58,19 +67,33 @@ class ReadingResult {
     required this.feedback,
     required this.attemptNumber,
     required this.createdAt,
+    this.materialId = '',
+    this.grade = 7,
+    this.difficulty = 'Introductory',
+    this.language = 'English',
   });
   final String id, assignmentId, studentId, title;
   final int correct, total, attemptNumber;
   final Map<String, List<int>> skills;
   final List<String> feedback;
   final DateTime createdAt;
+  final String materialId, difficulty, language;
+  final int grade;
   double get percentage => total == 0 ? 0 : correct * 100 / total;
 }
 
 class ClassRoom {
-  const ClassRoom(this.id, this.name, this.code, this.students);
+  const ClassRoom(
+    this.id,
+    this.name,
+    this.code,
+    this.students, {
+    this.studentNames = const {},
+  });
   final String id, name, code;
   final List<String> students;
+  final Map<String, String> studentNames;
+  String studentName(String id) => studentNames[id] ?? id;
 }
 
 abstract class ReadingRepository {
@@ -87,7 +110,12 @@ abstract class ReadingRepository {
   Future<List<Map<String, String>>> joinRequests();
   Future<void> approveJoin(String classId, String studentId);
   Future<void> createClass(String name);
-  Future<void> assign(String materialId, String classId);
+  Future<void> assign(
+    String materialId,
+    String classId, {
+    String? studentId,
+    DateTime? dueAt,
+  });
   Future<ReadingResult> submit(
     ReadingTask task,
     List<int> answers,
@@ -101,5 +129,6 @@ abstract class ReadingRepository {
     required List<ReadingQuestion> questions,
     required List<int> keys,
     required List<String> explanations,
+    Map<String, String> vocabulary = const {},
   });
 }

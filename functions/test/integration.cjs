@@ -46,3 +46,30 @@ test('class enrollment, assignment, grading, retries and unauthorized submission
   await assert.rejects(call('createClass',student,{name:'Forged class'}),/PERMISSION_DENIED/);
   await assert.rejects(call('publishMaterial',teacher,{title:'Invalid grade',passage:'Text',grade:11,difficulty:'introductory',questions:[],keys:[],explanations:[]}),/INVALID_ARGUMENT/);
 });
+
+test('individual assignments validate membership, ownership, dates, vocabulary and replay',async()=>{
+  const room=await call('createClass',teacher,{name:'Targeted practice'});
+  for(const s of [student,other]) {
+    await call('requestJoin',s,{code:room.code});
+    await call('approveJoin',teacher,{classId:room.id,studentId:s.uid});
+  }
+  const material=await call('publishMaterial',teacher,{title:'Vocabulary practice',passage:'Evidence supports a claim.',grade:10,difficulty:'Introductory',
+    vocabulary:{evidence:'Information supporting a claim.'},
+    questions:[{prompt:'What supports a claim?',options:['Evidence','A date','A guess'],skill:'Vocabulary'}],keys:[0],explanations:['The passage identifies evidence.']});
+  assert.equal((await db.doc(`materials/${material.id}`).get()).data().vocabulary.evidence,'Information supporting a claim.');
+  assert.equal((await db.doc(`classes/${room.id}`).get()).data().studentNames[student.uid],'student');
+  const dueAtMs=Date.now()+7*86400000;
+  await call('assignMaterial',teacher,{materialId:material.id,classId:room.id,studentId:student.uid,dueAtMs});
+  let tasks=await db.collection('assignments').where('classId','==',room.id).get();
+  assert.equal(tasks.size,1);assert.equal(tasks.docs[0].data().dueAtMs,dueAtMs);
+  await assert.rejects(call('assignMaterial',teacher,{materialId:material.id,classId:room.id,studentId:student.uid,dueAtMs}),/ALREADY_EXISTS/);
+  await assert.rejects(call('assignMaterial',teacher,{materialId:material.id,classId:room.id,studentId:teacher.uid}),/FAILED_PRECONDITION/);
+  await assert.rejects(call('assignMaterial',teacher,{materialId:material.id,classId:room.id,dueAtMs:1}),/INVALID_ARGUMENT/);
+  const alien=await account('another-teacher','teacher');
+  await assert.rejects(call('assignMaterial',alien,{materialId:material.id,classId:room.id}),/PERMISSION_DENIED/);
+  const whole=await call('assignMaterial',teacher,{materialId:material.id,classId:room.id});
+  assert.equal(whole.assigned,1);assert.equal(whole.skipped,1);
+  tasks=await db.collection('assignments').where('classId','==',room.id).get();assert.equal(tasks.size,2);
+  await assert.rejects(call('publishMaterial',teacher,{title:'Invalid words',passage:'Text',grade:7,difficulty:'Introductory',vocabulary:{word:42},
+    questions:[{prompt:'Which?',options:['A','B','C'],skill:'Inference'}],keys:[0],explanations:['A.']}),/INVALID_ARGUMENT/);
+});
