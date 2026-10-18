@@ -280,10 +280,29 @@ void main() {
       await repo.signIn(DemoAccounts.teacherEmail, DemoAccounts.password);
       final count = (await repo.materials()).length;
       await tester.pumpWidget(
-        MaterialApp(home: MaterialEditor(repository: repo)),
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: FilledButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MaterialEditor(repository: repo),
+                  ),
+                ),
+                child: const Text('Open editor'),
+              ),
+            ),
+          ),
+        ),
       );
+      await tester.tap(find.text('Open editor'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Preview material'), 400);
+      await tester.scrollUntilVisible(
+        find.text('Preview material'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Preview material'));
       await tester.pumpAndSettle();
       expect(
@@ -294,6 +313,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.byKey(const Key('material-title')),
         -400,
+        scrollable: find.byType(Scrollable).first,
       );
       Future<void> fill(String key, String value) async {
         final field = find.byKey(ValueKey(key));

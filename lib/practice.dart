@@ -84,7 +84,7 @@ PracticeSuggestion suggestPractice({
   );
   if (evidence.latest == null) {
     return const PracticeSuggestion(
-      'No quiz results yet. Assign an introductory activity and review the student’s responses.',
+      'No quiz results yet. Assign an introductory activity and review the student’s results.',
     );
   }
   final eligible =

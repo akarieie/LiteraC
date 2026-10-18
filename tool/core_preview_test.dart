@@ -62,6 +62,10 @@ void main() {
           key: const ValueKey('teacher'),
           theme: ThemeData(
             useMaterial3: true,
+            scaffoldBackgroundColor: const Color(0xFFF7F8F4),
+            inputDecorationTheme: const InputDecorationTheme(
+              border: OutlineInputBorder(),
+            ),
             colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFF205B52),
             ),
@@ -115,6 +119,10 @@ void main() {
           key: const ValueKey('student'),
           theme: ThemeData(
             useMaterial3: true,
+            scaffoldBackgroundColor: const Color(0xFFF7F8F4),
+            inputDecorationTheme: const InputDecorationTheme(
+              border: OutlineInputBorder(),
+            ),
             colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFF205B52),
             ),
