@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'domain.dart';
+import 'practice.dart';
+import 'core_widgets.dart';
 
 void message(BuildContext context, Object text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text')));
@@ -15,6 +17,16 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
+  String taskFilter = 'All';
+  int? materialGrade;
+  String materialQuery = '';
+  final materialSearch = TextEditingController();
+  @override
+  void dispose() {
+    materialSearch.dispose();
+    super.dispose();
+  }
+
   bool loading = true;
   String? error;
   List<ReadingTask> tasks = [];
@@ -67,39 +79,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> action(Future<void> Function() fn) async {
     try {
       await fn();
-      if (mounted) await refresh();
+      if (mounted) {
+        await refresh();
+      }
     } catch (e) {
-      if (mounted) message(context, e);
+      if (mounted) {
+        message(context, practiceError(e));
+      }
     }
   }
 
   Future<String?> ask(String title, String label) async {
-    final c = TextEditingController();
-    final value = await showDialog<String>(
+    return showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: c,
-          decoration: InputDecoration(labelText: label),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (c.text.trim().isNotEmpty) Navigator.pop(ctx, c.text.trim());
-            },
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
+      builder: (_) => TextPromptDialog(title: title, label: label),
     );
-    // Dispose after the dialog transition has released its text field.
-    Future<void>.delayed(const Duration(seconds: 1), c.dispose);
-    return value;
   }
 
   bool completed(ReadingTask t) =>
@@ -219,14 +213,16 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
   List<Widget> content() {
-    if (teacher) return teacherContent();
+    if (teacher) {
+      return teacherContent();
+    }
     if (tab == 2) {
       return [
         heading(
           'Your reading journey',
           'First attempts are shown separately from practice completion.',
         ),
-        ...progress(results),
+        CoreProgressPanel(results: results),
       ];
     }
     return [
@@ -257,98 +253,102 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 20),
       ],
-      if (tasks.isEmpty)
-        const Text(
-          'No reading tasks yet. Ask your teacher to assign a passage.',
+      if (tab == 1) ...[
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: ['All', 'To do', 'Overdue', 'Completed']
+              .map(
+                (filter) => ChoiceChip(
+                  label: Text(filter),
+                  selected: taskFilter == filter,
+                  onSelected: (_) => setState(() => taskFilter = filter),
+                ),
+              )
+              .toList(),
         ),
-      ...tasks.map(
-        (t) => Card(
-          child: ListTile(
-            leading: Icon(
-              completed(t)
-                  ? Icons.check_circle_outline
-                  : Icons.auto_stories_outlined,
-            ),
-            title: Text(t.material.title),
-            subtitle: Text(
-              'Grade ${t.material.grade} • ${completed(t) ? "Completed" : "Ready to read"}',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () async {
-              if (completed(t)) {
-                final r = results.firstWhere((r) => r.assignmentId == t.id);
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => ResultScreen(result: r),
-                  ),
-                );
-              } else {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        ReadingScreen(task: t, repository: widget.repository),
-                  ),
-                );
-              }
-              if (mounted) await refresh();
-            },
-          ),
-        ),
-      ),
+        const SizedBox(height: 12),
+      ],
+      ...studentTaskCards(),
     ];
   }
 
-  List<Widget> progress(List<ReadingResult> data) {
-    if (data.isEmpty) {
+  List<Widget> studentTaskCards() {
+    final visible =
+        tasks
+            .where(
+              (t) =>
+                  tab != 1 ||
+                  taskFilter == 'All' ||
+                  taskStatus(t, results, DateTime.now()) == taskFilter,
+            )
+            .toList()
+          ..sort(
+            (a, b) => (a.dueAt ?? DateTime(2200)).compareTo(
+              b.dueAt ?? DateTime(2200),
+            ),
+          );
+    if (visible.isEmpty) {
       return [
-        const Card(
-          child: Padding(
-            padding: EdgeInsets.all(20),
-            child: Text('Complete a reading activity to see results here.'),
-          ),
-        ),
+        const Text('No tasks in this view. Your teacher can assign a passage.'),
       ];
     }
-    final first = data.where((r) => r.attemptNumber == 1).toList()
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    return [
-      const Text(
-        'Quiz results describe performance on these activities, not an official reading level.',
-      ),
-      const SizedBox(height: 12),
-      ...first.map(
-        (r) => Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(r.title, style: Theme.of(context).textTheme.titleMedium),
-                Text(
-                  '${r.createdAt.toLocal().toString().substring(0, 10)} • ${r.correct}/${r.total} correct • ${r.percentage.round()}%',
-                ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(value: r.percentage / 100),
-                const SizedBox(height: 10),
-                ...r.skills.entries.map(
-                  (s) => Text('${s.key}: ${s.value[0]}/${s.value[1]} correct'),
-                ),
-              ],
-            ),
+    return visible.map((t) {
+      final status = taskStatus(t, results, DateTime.now());
+      return Card(
+        child: ListTile(
+          leading: Icon(
+            completed(t)
+                ? Icons.check_circle_outline
+                : Icons.auto_stories_outlined,
           ),
+          title: Text(t.material.title),
+          subtitle: Text(
+            'Grade ${t.material.grade} • $status${t.dueAt == null ? "" : "\nDue ${calendarDate(t.dueAt!)}"}',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            if (completed(t)) {
+              final r = results.firstWhere(
+                (r) => r.assignmentId == t.id && r.studentId == t.studentId,
+              );
+              await Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => ResultScreen(result: r),
+                ),
+              );
+            } else {
+              await Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      ReadingScreen(task: t, repository: widget.repository),
+                ),
+              );
+            }
+            if (mounted) {
+              await refresh();
+            }
+          },
         ),
-      ),
-    ];
+      );
+    }).toList();
   }
 
   List<Widget> teacherContent() {
     if (tab == 1) {
+      final visible = materials
+          .where(
+            (m) =>
+                (materialGrade == null || m.grade == materialGrade) &&
+                m.title.toLowerCase().contains(materialQuery.toLowerCase()),
+          )
+          .toList();
       return [
         heading(
           'Reading materials',
-          'Original sample passage included. Review every material before assigning it.',
+          'Preview a passage, then assign it to a class or an enrolled student. Sample grade tags are not validated assessment levels.',
         ),
         FilledButton.icon(
           onPressed: () async {
@@ -358,39 +358,72 @@ class _HomeScreenState extends State<HomeScreen> {
                 builder: (_) => MaterialEditor(repository: widget.repository),
               ),
             );
-            if (mounted) await refresh();
+            if (mounted) {
+              await refresh();
+            }
           },
           icon: const Icon(Icons.add),
           label: const Text('Create material'),
         ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: materialSearch,
+          onChanged: (value) => setState(() => materialQuery = value),
+          decoration: const InputDecoration(
+            labelText: 'Search materials',
+            prefixIcon: Icon(Icons.search),
+          ),
+        ),
         const SizedBox(height: 12),
-        ...materials.map(
+        DropdownButtonFormField<int>(
+          initialValue: materialGrade ?? 0,
+          decoration: const InputDecoration(labelText: 'Filter by grade'),
+          items: [
+            const DropdownMenuItem(value: 0, child: Text('All grades')),
+            ...[
+              7,
+              8,
+              9,
+              10,
+            ].map((g) => DropdownMenuItem(value: g, child: Text('Grade $g'))),
+          ],
+          onChanged: (g) => setState(() => materialGrade = g == 0 ? null : g),
+        ),
+        const SizedBox(height: 12),
+        if (visible.isEmpty)
+          const Text(
+            'No matching materials. Create a passage or change the filter.',
+          ),
+        ...visible.map(
           (m) => Card(
             child: ListTile(
               title: Text(m.title),
-              subtitle: Text('Grade ${m.grade} • ${m.difficulty}'),
-              trailing: const Icon(Icons.send_outlined),
+              subtitle: Text(
+                'Grade ${m.grade} • ${m.difficulty} • ${m.questions.length} questions',
+              ),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () async {
-                if (classes.isEmpty) {
-                  message(context, 'Create a class first.');
-                  return;
-                }
-                final id = await showDialog<String>(
-                  context: context,
-                  builder: (ctx) => SimpleDialog(
-                    title: const Text('Assign to a class'),
-                    children: classes
-                        .map(
-                          (c) => SimpleDialogOption(
-                            onPressed: () => Navigator.pop(ctx, c.id),
-                            child: Text(c.name),
-                          ),
-                        )
-                        .toList(),
+                await Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (previewContext) => MaterialPreviewScreen(
+                      material: m,
+                      onAssign: () async {
+                        final assigned = await showAssignmentDialog(
+                          previewContext,
+                          repository: widget.repository,
+                          material: m,
+                          classes: classes,
+                        );
+                        if (assigned && previewContext.mounted) {
+                          Navigator.pop(previewContext);
+                        }
+                      },
+                    ),
                   ),
                 );
-                if (id != null) {
-                  await action(() => widget.repository.assign(m.id, id));
+                if (mounted) {
+                  await refresh();
                 }
               },
             ),
@@ -454,49 +487,39 @@ class _HomeScreenState extends State<HomeScreen> {
       return [
         heading(
           'Student progress',
-          'Review individual activities and choose the next practice material.',
+          'Review recorded scores and teacher-approved next practice.',
         ),
         if (ids.isEmpty) const Text('Your enrolled students will appear here.'),
-        ...ids.map(
-          (id) => Card(
+        ...ids.map((id) {
+          final rooms = classes.where((c) => c.students.contains(id)).toList();
+          final name = rooms.isEmpty ? id : rooms.first.studentName(id);
+          return Card(
             child: ListTile(
-              title: Text(id),
+              title: Text(name),
               subtitle: Text(
                 '${results.where((r) => r.studentId == id).length} activities completed',
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                final history = results
-                    .where((r) => r.studentId == id)
-                    .toList();
-                Navigator.push(
+              onTap: () async {
+                await Navigator.push<void>(
                   context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Student progress')),
-                      body: ListView(
-                        padding: const EdgeInsets.all(20),
-                        children: [
-                          Text('Student: $id'),
-                          const SizedBox(height: 16),
-                          const Card(
-                            child: Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Text(
-                                'Suggestions require at least five answers for a skill within the latest three first attempts in the same language and difficulty. Teacher review is required. Automatic suggestions are a later milestone.',
-                              ),
-                            ),
-                          ),
-                          ...progress(history),
-                        ],
-                      ),
+                  MaterialPageRoute(
+                    builder: (_) => StudentDetailScreen(
+                      repository: widget.repository,
+                      studentId: id,
+                      name: name,
+                      classes: rooms,
+                      materials: materials,
                     ),
                   ),
                 );
+                if (mounted) {
+                  await refresh();
+                }
               },
             ),
-          ),
-        ),
+          );
+        }),
       ];
     }
     return [
@@ -505,7 +528,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'Your class reading activity at a glance.',
       ),
       stat('Classes', '${classes.length}'),
-      stat('Assignments', '${tasks.length}'),
+      stat('Student tasks', '${tasks.length}'),
       stat('Submissions', '${results.length}'),
       const SizedBox(height: 20),
       const Card(
@@ -547,6 +570,10 @@ class _ReadingScreenState extends State<ReadingScreen> {
             style: Theme.of(context).textTheme.labelLarge,
           ),
           const SizedBox(height: 12),
+          if (widget.task.dueAt != null)
+            Text(
+              'Due ${calendarDate(widget.task.dueAt!)} • Practice stays available after the due date.',
+            ),
           Text(m.title, style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 12),
           Row(
@@ -591,7 +618,9 @@ class _ReadingScreenState extends State<ReadingScreen> {
                   ),
                 ),
               );
-              if (done == true && context.mounted) Navigator.pop(context);
+              if (done == true && context.mounted) {
+                Navigator.pop(context);
+              }
             },
             child: const Text('Check my understanding'),
           ),
@@ -621,6 +650,7 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   Future<void> submit() async {
+    if (busy) return;
     if (answers.contains(-1)) {
       message(context, 'Answer every question before submitting.');
       return;
@@ -637,7 +667,9 @@ class _QuizScreenState extends State<QuizScreen> {
         context,
         MaterialPageRoute<void>(builder: (_) => ResultScreen(result: result)),
       );
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
     } catch (_) {
       if (mounted) {
         message(
@@ -646,7 +678,9 @@ class _QuizScreenState extends State<QuizScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+      }
     }
   }
 
@@ -760,6 +794,8 @@ class MaterialEditor extends StatefulWidget {
 class _MaterialEditorState extends State<MaterialEditor> {
   final form = GlobalKey<FormState>();
   final title = TextEditingController(), passage = TextEditingController();
+  final vocabulary = TextEditingController();
+  String difficulty = readingDifficulties.first;
   final questions = <QuestionDraft>[QuestionDraft()];
   int grade = 7;
   bool busy = false;
@@ -767,6 +803,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
   void dispose() {
     title.dispose();
     passage.dispose();
+    vocabulary.dispose();
     for (final q in questions) {
       q.dispose();
     }
@@ -776,14 +813,16 @@ class _MaterialEditorState extends State<MaterialEditor> {
   String? requiredText(String? v) =>
       (v == null || v.trim().isEmpty) ? 'This field is required.' : null;
   Future<void> save() async {
-    if (!form.currentState!.validate()) return;
+    if (busy || !validateDraft()) return;
+    FocusScope.of(context).unfocus();
     setState(() => busy = true);
     try {
       await widget.repository.publish(
         title: title.text.trim(),
         passage: passage.text.trim(),
         grade: grade,
-        difficulty: 'Teacher-selected: introductory',
+        difficulty: difficulty,
+        vocabulary: vocabularyMap(),
         questions: questions
             .map(
               (q) => ReadingQuestion(
@@ -796,7 +835,9 @@ class _MaterialEditorState extends State<MaterialEditor> {
         keys: questions.map((q) => q.key).toList(),
         explanations: questions.map((q) => q.explanation.text.trim()).toList(),
       );
-      if (mounted) Navigator.pop(context);
+      if (mounted) {
+        Navigator.pop(context);
+      }
     } catch (_) {
       if (mounted) {
         message(
@@ -805,8 +846,115 @@ class _MaterialEditorState extends State<MaterialEditor> {
         );
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+      }
     }
+  }
+
+  bool validateDraft() {
+    String? problem;
+    if (title.text.trim().isEmpty || title.text.length > 200) {
+      problem = 'Enter a title (up to 200 characters).';
+    } else if (passage.text.trim().isEmpty || passage.text.length > 20000) {
+      problem = 'Enter a passage (up to 20,000 characters).';
+    } else {
+      problem = validateVocabulary(vocabulary.text);
+      for (final entry in questions.indexed) {
+        final q = entry.$2;
+        if (q.prompt.text.trim().isEmpty ||
+            q.prompt.text.length > 1000 ||
+            q.options.any(
+              (o) => o.text.trim().isEmpty || o.text.length > 500,
+            ) ||
+            q.explanation.text.trim().isEmpty ||
+            q.explanation.text.length > 2000) {
+          problem ??=
+              'Complete question ${entry.$1 + 1}, all options, and its explanation.';
+        }
+      }
+    }
+    if (problem != null) {
+      form.currentState?.validate();
+      message(context, problem);
+      return false;
+    }
+    form.currentState?.validate();
+    return true;
+  }
+
+  String? validateVocabulary(String? value) {
+    final lines = (value ?? '')
+        .split('\n')
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
+    if (lines.length > 20) {
+      return 'Use up to 20 vocabulary notes.';
+    }
+    final words = <String>{};
+    for (final line in lines) {
+      final split = line.indexOf('=');
+      if (split < 1 ||
+          line.substring(0, split).trim().isEmpty ||
+          line.substring(split + 1).trim().isEmpty) {
+        return 'Use word = meaning on each line.';
+      }
+      final word = line.substring(0, split).trim(),
+          meaning = line.substring(split + 1).trim();
+      if (word.length > 80 || meaning.length > 500) {
+        return 'Use a word up to 80 characters and a meaning up to 500.';
+      }
+      if (!words.add(word.toLowerCase())) {
+        return 'Use each vocabulary word only once.';
+      }
+    }
+    return null;
+  }
+
+  Map<String, String> vocabularyMap() {
+    final result = <String, String>{};
+    for (final line
+        in vocabulary.text.split('\n').where((s) => s.trim().isNotEmpty)) {
+      final split = line.indexOf('=');
+      result[line.substring(0, split).trim()] = line
+          .substring(split + 1)
+          .trim();
+    }
+    return result;
+  }
+
+  Future<void> preview() async {
+    if (busy || !validateDraft()) return;
+    FocusScope.of(context).unfocus();
+    final material = ReadingMaterial(
+      id: 'draft',
+      title: title.text.trim(),
+      passage: passage.text.trim(),
+      grade: grade,
+      difficulty: difficulty,
+      vocabulary: vocabularyMap(),
+      questions: questions
+          .map(
+            (q) => ReadingQuestion(
+              q.prompt.text.trim(),
+              q.options.map((o) => o.text.trim()).toList(),
+              q.skill,
+            ),
+          )
+          .toList(),
+    );
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MaterialPreviewScreen(
+          material: material,
+          keys: questions.map((q) => q.key).toList(),
+          explanations: questions
+              .map((q) => q.explanation.text.trim())
+              .toList(),
+        ),
+      ),
+    );
   }
 
   @override
@@ -822,6 +970,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
           ),
           const SizedBox(height: 16),
           TextFormField(
+            key: const Key('material-title'),
             controller: title,
             validator: requiredText,
             decoration: const InputDecoration(labelText: 'Title'),
@@ -836,13 +985,42 @@ class _MaterialEditorState extends State<MaterialEditor> {
             onChanged: busy ? null : (g) => setState(() => grade = g!),
           ),
           const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: difficulty,
+            decoration: const InputDecoration(labelText: 'Practice difficulty'),
+            items: readingDifficulties
+                .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                .toList(),
+            onChanged: busy ? null : (d) => setState(() => difficulty = d!),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Difficulty is teacher-selected; it is not a validated reading level.',
+          ),
+          const SizedBox(height: 12),
           TextFormField(
+            key: const Key('material-passage'),
             controller: passage,
             minLines: 5,
             maxLines: 12,
             validator: requiredText,
             decoration: const InputDecoration(labelText: 'Passage'),
           ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const Key('material-vocabulary'),
+            controller: vocabulary,
+            minLines: 2,
+            maxLines: 5,
+            validator: validateVocabulary,
+            decoration: const InputDecoration(
+              labelText: 'Vocabulary notes (optional)',
+              hintText:
+                  'evidence = Information supporting a claim.\ncontext = Information surrounding an event.',
+              helperText: 'One word = meaning per line. Up to 20 words.',
+            ),
+          ),
+          const SizedBox(height: 12),
           ...questions.indexed.map((entry) {
             final q = entry.$2;
             return Card(
@@ -853,6 +1031,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
                     Text('Question ${entry.$1 + 1}'),
                     const SizedBox(height: 12),
                     TextFormField(
+                      key: ValueKey('question-${entry.$1}-prompt'),
                       controller: q.prompt,
                       validator: requiredText,
                       decoration: const InputDecoration(labelText: 'Question'),
@@ -879,6 +1058,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
                       (o) => Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: TextFormField(
+                          key: ValueKey('question-${entry.$1}-option-${o.$1}'),
                           controller: o.$2,
                           validator: requiredText,
                           decoration: InputDecoration(
@@ -905,6 +1085,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
+                      key: ValueKey('question-${entry.$1}-explanation'),
                       controller: q.explanation,
                       validator: requiredText,
                       decoration: const InputDecoration(
@@ -921,6 +1102,11 @@ class _MaterialEditorState extends State<MaterialEditor> {
                 ? null
                 : () => setState(() => questions.add(QuestionDraft())),
             child: const Text('Add question'),
+          ),
+          OutlinedButton.icon(
+            onPressed: busy ? null : preview,
+            icon: const Icon(Icons.preview_outlined),
+            label: const Text('Preview material'),
           ),
           FilledButton(
             onPressed: busy ? null : save,

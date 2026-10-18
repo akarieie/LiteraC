@@ -11,8 +11,14 @@ class FirebaseReadingRepository implements ReadingRepository {
   ReaderUser? _user;
   @override
   bool get isDemo => false;
-  Future<dynamic> _call(String name, Map<String, dynamic> data) async =>
-      (await _functions.httpsCallable(name).call<dynamic>(data)).data;
+  Future<dynamic> _call(String name, Map<String, dynamic> data) async {
+    try {
+      return (await _functions.httpsCallable(name).call<dynamic>(data)).data;
+    } on FirebaseFunctionsException catch (e) {
+      throw StateError(e.message ?? 'Could not complete this action.');
+    }
+  }
+
   @override
   Future<ReaderUser?> currentUser() async {
     final authUser = await _auth.authStateChanges().first;
@@ -83,6 +89,7 @@ class FirebaseReadingRepository implements ReadingRepository {
             )
             .toList(),
         vocabulary: Map<String, String>.from(m['vocabulary'] as Map? ?? {}),
+        language: m['language'] as String? ?? 'English',
       );
   ReadingResult _result(String id, Map<String, dynamic> m) => ReadingResult(
     id: id,
@@ -96,6 +103,10 @@ class FirebaseReadingRepository implements ReadingRepository {
     ),
     feedback: List<String>.from(m['feedback'] as List),
     attemptNumber: m['attemptNumber'] as int,
+    materialId: m['materialId'] as String? ?? '',
+    grade: m['grade'] as int? ?? 7,
+    difficulty: m['difficulty'] as String? ?? 'Introductory',
+    language: m['language'] as String? ?? 'English',
     createdAt: DateTime.fromMillisecondsSinceEpoch(
       (m['createdAtMs'] as num).toInt(),
     ),
@@ -126,6 +137,12 @@ class FirebaseReadingRepository implements ReadingRepository {
           Map<String, dynamic>.from(m['material'] as Map),
         ),
         m['studentId'] as String,
+        classId: m['classId'] as String? ?? '',
+        dueAt: m['dueAtMs'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(
+                (m['dueAtMs'] as num).toInt(),
+              ),
       );
     }).toList();
   }
@@ -153,6 +170,9 @@ class FirebaseReadingRepository implements ReadingRepository {
             d['name'] as String,
             d['code'] as String,
             List<String>.from(d['students'] as List),
+            studentNames: Map<String, String>.from(
+              d.data()['studentNames'] as Map? ?? {},
+            ),
           ),
         )
         .toList();
@@ -191,10 +211,17 @@ class FirebaseReadingRepository implements ReadingRepository {
   }
 
   @override
-  Future<void> assign(String materialId, String classId) async {
+  Future<void> assign(
+    String materialId,
+    String classId, {
+    String? studentId,
+    DateTime? dueAt,
+  }) async {
     await _call('assignMaterial', {
       'materialId': materialId,
       'classId': classId,
+      'studentId': ?studentId,
+      'dueAtMs': ?dueAt?.millisecondsSinceEpoch,
     });
   }
 
@@ -224,6 +251,7 @@ class FirebaseReadingRepository implements ReadingRepository {
     required List<ReadingQuestion> questions,
     required List<int> keys,
     required List<String> explanations,
+    Map<String, String> vocabulary = const {},
   }) async {
     await _call('publishMaterial', {
       'title': title,
@@ -233,6 +261,7 @@ class FirebaseReadingRepository implements ReadingRepository {
       'questions': questions.map((q) => q.toMap()).toList(),
       'keys': keys,
       'explanations': explanations,
+      'vocabulary': vocabulary,
     });
   }
 }

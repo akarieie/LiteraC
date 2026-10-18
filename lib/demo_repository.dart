@@ -14,12 +14,24 @@ class DemoRepository implements ReadingRepository {
   int _sequence = 0;
   DemoRepository() {
     _classes.add(
-      const ClassRoom('class-demo', 'Grade 7 • Reading circle', 'READ710', [
-        'student-demo',
-      ]),
+      const ClassRoom(
+        'class-demo',
+        'Grade 7 • Reading circle',
+        'READ710',
+        ['student-demo'],
+        studentNames: {'student-demo': 'Alex'},
+      ),
     );
     _seed();
-    _tasks.add(ReadingTask('task-demo', _materials.first, 'student-demo'));
+    _tasks.add(
+      ReadingTask(
+        'task-demo',
+        _materials.first,
+        'student-demo',
+        classId: 'class-demo',
+      ),
+    );
+    _addPracticeSamples();
   }
   @override
   bool get isDemo => true;
@@ -68,7 +80,9 @@ class DemoRepository implements ReadingRepository {
     final room = _classes
         .where((c) => c.code == code.trim().toUpperCase())
         .firstOrNull;
-    if (room == null) throw StateError('Class code not found.');
+    if (room == null) {
+      throw StateError('Class code not found.');
+    }
     if (room.students.contains(_user!.id)) {
       throw StateError('You already belong to this class.');
     }
@@ -94,6 +108,12 @@ class DemoRepository implements ReadingRepository {
       c.name,
       c.code,
       {...c.students, studentId}.toList(),
+      studentNames: {
+        ...c.studentNames,
+        studentId: _requests.firstWhere(
+          (r) => r['classId'] == classId && r['studentId'] == studentId,
+        )['name']!,
+      },
     );
     _requests.removeWhere(
       (r) => r['classId'] == classId && r['studentId'] == studentId,
@@ -109,14 +129,51 @@ class DemoRepository implements ReadingRepository {
   }
 
   @override
-  Future<void> assign(String materialId, String classId) async {
+  Future<void> assign(
+    String materialId,
+    String classId, {
+    String? studentId,
+    DateTime? dueAt,
+  }) async {
+    if (_user?.role != UserRole.teacher) {
+      throw StateError('Teacher access required.');
+    }
     final m = _materials.firstWhere((m) => m.id == materialId);
     final c = _classes.firstWhere((c) => c.id == classId);
-    if (c.students.isEmpty) {
-      throw StateError('Approve at least one student first.');
+    final recipients = studentId == null ? c.students : [studentId];
+    if (recipients.isEmpty || recipients.any((s) => !c.students.contains(s))) {
+      throw StateError('Choose enrolled students.');
     }
-    for (final student in c.students) {
-      _tasks.add(ReadingTask('task-${++_sequence}', m, student));
+    if (dueAt != null &&
+        (!dueAt.isAfter(DateTime.now()) ||
+            dueAt.isAfter(DateTime.now().add(const Duration(days: 366))))) {
+      throw StateError('Choose a future due date.');
+    }
+    var added = 0;
+    for (final student in recipients) {
+      if (_tasks.any(
+        (t) =>
+            t.classId == classId &&
+            t.studentId == student &&
+            t.material.id == materialId,
+      )) {
+        continue;
+      }
+      _tasks.add(
+        ReadingTask(
+          'task-${++_sequence}',
+          m,
+          student,
+          classId: classId,
+          dueAt: dueAt,
+        ),
+      );
+      added++;
+    }
+    if (added == 0) {
+      throw StateError(
+        'This material is already assigned to the selected students.',
+      );
     }
   }
 
@@ -165,6 +222,10 @@ class DemoRepository implements ReadingRepository {
       feedback: _explanations[task.material.id]!,
       attemptNumber: 1,
       createdAt: DateTime.now(),
+      materialId: task.material.id,
+      grade: task.material.grade,
+      difficulty: task.material.difficulty,
+      language: task.material.language,
     );
     _results.add(result);
     _submissions[submissionId] = result;
@@ -180,7 +241,11 @@ class DemoRepository implements ReadingRepository {
     required List<ReadingQuestion> questions,
     required List<int> keys,
     required List<String> explanations,
+    Map<String, String> vocabulary = const {},
   }) async {
+    if (_user?.role != UserRole.teacher) {
+      throw StateError('Teacher access required.');
+    }
     final id = 'material-${++_sequence}';
     _materials.add(
       ReadingMaterial(
@@ -190,10 +255,73 @@ class DemoRepository implements ReadingRepository {
         grade: grade,
         difficulty: difficulty,
         questions: List.of(questions),
+        vocabulary: Map.of(vocabulary),
       ),
     );
     _keys[id] = List.of(keys);
     _explanations[id] = List.of(explanations);
+  }
+
+  void _addPracticeSamples() {
+    final samples = [
+      (
+        'library-v1',
+        'The library after class',
+        8,
+        'The school library usually closed when lessons ended. Several students asked for more time because their homes were noisy. The librarian suggested a two-week trial with volunteer teachers supervising the room. Students recorded attendance and returned borrowed books before leaving. At the end of the trial, the records showed that the room was used regularly. The school agreed to keep it open on selected afternoons.',
+        'Why did students ask for more library time?',
+        [
+          'Their homes were noisy.',
+          'They wanted fewer books.',
+          'They wanted to skip lessons.',
+        ],
+        0,
+      ),
+      (
+        'survey-v1',
+        'Listening before deciding',
+        9,
+        'A student council planned to replace a shaded seating area with bicycle racks. Before voting, it surveyed students and counted parked bicycles for a week. The survey showed that both facilities mattered. Members revised their plan: they would place the racks beside an unused wall and preserve the shaded seats. They published the counts and explained the decision so classmates could review the evidence.',
+        'What did the council preserve?',
+        ['An unused bicycle', 'The shaded seats', 'A closed classroom'],
+        1,
+      ),
+      (
+        'news-v1',
+        'A headline worth checking',
+        10,
+        'A message claiming that classes were cancelled spread through a group chat. The screenshot contained no date and did not identify its author. Instead of forwarding it, Paolo checked the school’s official notice board and asked the class adviser. The adviser explained that the screenshot came from an older announcement. Paolo shared the current notice with his classmates and included its date. The experience reminded the group to examine the source and context of a claim before repeating it.',
+        'Why was the screenshot misleading?',
+        [
+          'It showed a current notice.',
+          'It named every teacher.',
+          'It came from an older announcement.',
+        ],
+        2,
+      ),
+    ];
+    for (final sample in samples) {
+      final m = ReadingMaterial(
+        id: sample.$1,
+        title: sample.$2,
+        passage: sample.$4,
+        grade: sample.$3,
+        difficulty: 'Introductory',
+        vocabulary: sample.$3 == 8
+            ? {'trial': 'A limited period used to try an idea.'}
+            : sample.$3 == 9
+            ? {'survey': 'A set of questions used to collect people’s views.'}
+            : {'context': 'Information surrounding an event or statement.'},
+        questions: [
+          ReadingQuestion(sample.$5, sample.$6, 'Supporting details'),
+        ],
+      );
+      _materials.add(m);
+      _keys[m.id] = [sample.$7];
+      _explanations[m.id] = [
+        'Return to the passage: the detail is stated in the text.',
+      ];
+    }
   }
 
   void _seed() {
@@ -249,7 +377,7 @@ class DemoRepository implements ReadingRepository {
         title: 'A garden, a small change',
         passage: passage,
         grade: 7,
-        difficulty: 'Teacher-selected: introductory',
+        difficulty: 'Introductory',
         questions: questions,
         vocabulary: {
           'collect': 'To gather things together.',

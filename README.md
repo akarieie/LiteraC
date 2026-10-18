@@ -1,6 +1,6 @@
 # Mobile-App — Reading Circle (Grades 7–10)
 
-Flutter Android starter with student and teacher experiences, sample-data mode, Firebase backend, tests, and GitHub Actions. **This is the first implementation milestone, not the complete specification.** Working title: Reading Circle.
+Flutter Android starter with student and teacher experiences, sample-data mode, Firebase backend, tests, and GitHub Actions. **This implements the login and core reading workflows, not the complete specification.** Working title: Reading Circle.
 
 ## Run the sample-data app
 
@@ -25,7 +25,7 @@ The first milestone uses **one Android app with two account roles**. Separate st
 
 ## Not yet implemented
 
-Automatic material recommendations (the teacher screen explains the evidence requirement), saved drafts/bookmarks, reliable offline submission queue, teacher feedback notes, due dates, retakes, charts, and separate student/teacher APKs. Material editor currently uses English and an introductory difficulty label. Teachers can select Grades 7–10, but the sample passage is Grade 7 only. All classroom materials need teacher review.
+Saved drafts/bookmarks, reliable offline submission queue, teacher feedback messages, retakes, standardized baseline/follow-up assessment, charts, and separate student/teacher APKs remain future work. Materials currently use English and teacher-selected difficulty tags. Sample materials cover Grades 7–10, but their grade tags are illustrative rather than validated assessment levels. All classroom materials need teacher review.
 
 ## Validate
 
@@ -72,3 +72,14 @@ You can push this source to GitHub without installing Flutter locally: the workf
 - Forgot-password screen calls Firebase in connected mode. Demo mode clearly disables email sending. Real authentication, session persistence, and reset-email delivery still require Firebase configuration and device testing.
 
 See [login behavior and test plan](docs/LOGIN.md).
+
+
+## Core workflows
+
+- Material preview, question preview, optional vocabulary notes, grade and difficulty filters.
+- Teacher assignments for a whole class or one enrolled student, with optional due dates. Server transactions enforce membership/ownership and avoid duplicate assignments.
+- Student To do / Overdue / Completed task filters and score history. Overdue tasks remain available.
+- Named student rosters and recent skill evidence grouped by grade, language and teacher-selected difficulty.
+- Rule-based suggested practice from the latest three distinct-passage first attempts, with at least five answered questions for a skill. Suggestions exclude existing assignments and completed materials. Teachers review and explicitly confirm; the app does not diagnose or automatically increase difficulty.
+
+See [core feature test guide](docs/CORE_FEATURES.md). CI attaches actual sample-only renders as `core-screen-previews` and the current demo APK as `reading-circle-demo-apk`.

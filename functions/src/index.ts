@@ -21,16 +21,11 @@ async function user(r: CallableRequest, role: string) {
   if (snap.data()?.role !== role) throw new HttpsError('permission-denied','Role not permitted.');
   return {uid:r.auth.uid, name:snap.data()!.displayName};
 }
-async function ownedClass(classId: string, uid: string) {
-  const snap = await db.doc(`classes/${classId}`).get();
-  if (!snap.exists || snap.data()!.teacherId !== uid) throw new HttpsError('permission-denied','Class not permitted.');
-  return snap;
-}
 export const createClass = call(async (r) => {
   const u = await user(r,'teacher'), name = text(r.data.name);
   const ref = db.collection('classes').doc(), code = randomBytes(6).toString('hex').toUpperCase();
   const batch = db.batch();
-  batch.create(ref,{teacherId:u.uid,name,code,students:[]});
+  batch.create(ref,{teacherId:u.uid,name,code,students:[],studentNames:{}});
   batch.create(db.doc(`classCodes/${code}`),{classId:ref.id});
   await batch.commit(); return {id:ref.id,code};
 });
@@ -55,7 +50,7 @@ export const approveJoin = call(async (r) => {
       throw new HttpsError('permission-denied','Request not permitted.');
     }
     if (c.data()!.students.length >= 100) throw new HttpsError('resource-exhausted','Pilot class limit: 100 students.');
-    tx.update(ref,{students:FieldValue.arrayUnion(studentId)}); tx.delete(req);
+    tx.update(ref,{students:FieldValue.arrayUnion(studentId),[`studentNames.${studentId}`]:pending.data()!.name}); tx.delete(req);
   }); return {approved:true};
 });
 export const publishMaterial = call(async (r) => {
@@ -67,23 +62,46 @@ export const publishMaterial = call(async (r) => {
   catch { throw new HttpsError('invalid-argument','Invalid questions or keys.'); }
   if (!Array.isArray(r.data.explanations) || r.data.explanations.length !== questions.length) throw new HttpsError('invalid-argument','Provide explanations.');
   const explanations = r.data.explanations.map((e: unknown) => text(e,2000));
+  const rawVocabulary = r.data.vocabulary ?? {};
+  if (!rawVocabulary || typeof rawVocabulary !== 'object' || Array.isArray(rawVocabulary) || Object.keys(rawVocabulary).length > 20) {
+    throw new HttpsError('invalid-argument','Use up to 20 vocabulary words.');
+  }
+  const vocabulary = Object.fromEntries(Object.entries(rawVocabulary).map(([word, meaning]) => [text(word,80),text(meaning,500)]));
   const ref = db.collection('materials').doc();
   const batch = db.batch();
-  batch.create(ref,{teacherId:u.uid,title,passage,grade:r.data.grade,language:'English',difficulty,questions,vocabulary:{},version:1});
+  batch.create(ref,{teacherId:u.uid,title,passage,grade:r.data.grade,language:'English',difficulty,questions,vocabulary,version:1});
   batch.create(db.doc(`answerKeys/${ref.id}`),{teacherId:u.uid,keys:r.data.keys,explanations});
   await batch.commit(); return {id:ref.id};
 });
 export const assignMaterial = call(async (r) => {
   const u = await user(r,'teacher'), materialId = id(r.data.materialId), classId = id(r.data.classId);
-  const c = await ownedClass(classId,u.uid), material = await db.doc(`materials/${materialId}`).get();
-  if (!material.exists || material.data()!.teacherId !== u.uid) throw new HttpsError('permission-denied','Material not permitted.');
-  const students: string[] = c.data()!.students;
-  if (!students.length || students.length > 100) throw new HttpsError('failed-precondition','Class must contain 1–100 students.');
-  const batch = db.batch();
-  for (const studentId of students) {
-    batch.create(db.collection('assignments').doc(),{teacherId:u.uid,studentId,classId,materialId,material:material.data()});
+  const selectedStudent = r.data.studentId == null ? null : id(r.data.studentId);
+  const dueAtMs = r.data.dueAtMs ?? null;
+  if (dueAtMs !== null && (!Number.isSafeInteger(dueAtMs) || dueAtMs <= Date.now() || dueAtMs > Date.now() + 366 * 86400000)) {
+    throw new HttpsError('invalid-argument','Choose a future due date within one year.');
   }
-  await batch.commit(); return {assigned:students.length};
+  return db.runTransaction(async (tx) => {
+    const c = await tx.get(db.doc(`classes/${classId}`));
+    const material = await tx.get(db.doc(`materials/${materialId}`));
+    if (!c.exists || c.data()!.teacherId !== u.uid || !material.exists || material.data()!.teacherId !== u.uid) {
+      throw new HttpsError('permission-denied','Class or material not permitted.');
+    }
+    const enrolled: string[] = c.data()!.students;
+    const students = selectedStudent === null ? enrolled : [selectedStudent];
+    if (!students.length || students.length > 100 || students.some(s => !enrolled.includes(s))) {
+      throw new HttpsError('failed-precondition','Choose enrolled students in this class.');
+    }
+    const refs = students.map(studentId => db.doc(`assignments/${classId}_${materialId}_${studentId}`));
+    const existing = await tx.getAll(...refs);
+    let assigned = 0;
+    existing.forEach((snapshot, i) => {
+      if (snapshot.exists) return;
+      tx.create(refs[i], {teacherId:u.uid,studentId:students[i],classId,materialId,material:material.data(),dueAtMs});
+      assigned++;
+    });
+    if (!assigned) throw new HttpsError('already-exists','This material is already assigned to the selected students.');
+    return {assigned,skipped:students.length-assigned};
+  });
 });
 export const submitQuiz = call(async (r) => {
   const u = await user(r,'student'), assignmentId = id(r.data.assignmentId), submissionId = id(r.data.submissionId);
