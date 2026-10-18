@@ -20,7 +20,7 @@ These credentials only select known sample accounts in memory. An unknown email 
 - Friendly credential, connection, throttling, account-disabled, and school-profile errors. Provider exception text is not shown.
 - Successful sign-in uses the account role to open the student or teacher workspace. The startup session check also verifies the school profile. Sign-out clears the password field and re-hides it.
 - Forgot-password flow validates email, handles errors, and shows a neutral confirmation. In demo mode it explicitly says no reset emails are sent and disables the send button.
-- Layout scrolls for small screens and the keyboard. No self-registration, Google login, or custom remember-me storage is included.
+- Layout scrolls for small screens and the keyboard. Self-registration is included for connected accounts. Google login and custom remember-me storage are not included.
 
 ## Validation
 
@@ -36,3 +36,13 @@ Real Firebase authentication, provider-side session persistence, autofill on a p
 4. Sign out; verify the password field is empty. Fill the teacher account and verify teacher workspace.
 5. Open Forgot password; confirm the demo warning and disabled send action.
 6. With Firebase configured, test valid/invalid school accounts, poor connectivity, reopening a signed-in app, signing out, and receiving a reset email. Confirm neither role can choose or promote its own permissions.
+
+## Student and teacher signup
+
+Create an account opens a name/email/password/confirmation form and Student/Teacher selection. Names must be nonblank and up to 80 characters; passwords must be at least eight characters and match confirmation. Firebase may enforce a stricter configured password policy. Loading prevents duplicate submits and back navigation during a request. Demo mode disables creation.
+
+Firebase creates the Auth user first, then a transaction creates `users/<UID>` only if absent. Rules allow exactly `displayName` and either `student` or `teacher` for the authenticated user's own new profile. Updates, deletion, other-user writes, administrator roles and listing profiles remain denied. Teacher signup is open, not a school-identity verification process; ownership checks still restrict each teacher to their own records.
+
+If the Auth account is created but its profile is missing, retry the form's Finish setup action. Sign-in and session restoration also detect this state and open profile completion; canceling signs out. Existing role profiles are reused, never replaced. No email verification or teacher-approval gate is introduced.
+
+Automated signup tests cover both role routes, field validation, duplicate email, interrupted-profile recovery/restart/sign-in, cancel/sign-out, pending submit protection and demo restrictions. Emulator tests exercise self-profile creation and immutable roles plus new-teacher ownership. Live Auth account creation still needs a physical-device check after deploying the updated rules.

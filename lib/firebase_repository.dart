@@ -38,12 +38,68 @@ class FirebaseReadingRepository implements ReadingRepository {
       );
       try {
         return (await currentUser())!;
+      } on AuthenticationFailure catch (e) {
+        // Keep the authenticated session solely to finish a missing profile.
+        if (e.code != 'account-not-provisioned') await _auth.signOut();
+        rethrow;
       } catch (_) {
         await _auth.signOut();
         rethrow;
       }
     } on FirebaseAuthException catch (e) {
       throw AuthenticationFailure(e.code);
+    } on FirebaseException catch (e) {
+      throw AuthenticationFailure(e.code);
+    }
+  }
+
+  @override
+  Future<ReaderUser> signUp(
+    String name,
+    String email,
+    String password,
+    UserRole role,
+  ) async {
+    if (validateDisplayName(name) != null ||
+        validateEmail(email) != null ||
+        validateRegistrationPassword(password) != null) {
+      throw const AuthenticationFailure('invalid-registration');
+    }
+    try {
+      await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+    } on FirebaseAuthException catch (e) {
+      throw AuthenticationFailure(e.code);
+    }
+    // Auth and Firestore cannot commit together. Preserve the new Auth account
+    // if profile creation fails; the form/sign-in flow can safely finish it.
+    try {
+      return await completeProfile(name, role);
+    } catch (_) {
+      throw const AuthenticationFailure('profile-incomplete');
+    }
+  }
+
+  @override
+  Future<ReaderUser> completeProfile(String name, UserRole role) async {
+    if (validateDisplayName(name) != null) {
+      throw const AuthenticationFailure('invalid-registration');
+    }
+    final account = _auth.currentUser;
+    if (account == null) {
+      throw const AuthenticationFailure('invalid-credential');
+    }
+    final ref = _db.collection('users').doc(account.uid);
+    try {
+      await _db.runTransaction((tx) async {
+        final existing = await tx.get(ref);
+        if (!existing.exists) {
+          tx.set(ref, {'displayName': name.trim(), 'role': role.name});
+        }
+      });
+      return (await currentUser())!;
     } on FirebaseException catch (e) {
       throw AuthenticationFailure(e.code);
     }

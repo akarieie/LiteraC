@@ -13,7 +13,7 @@ flutter run --dart-define=DEMO_MODE=true
 
 The login form works with explicit sample credentials. Choose **Fill student account**, then **Sign in**. Open the assigned garden passage, answer its five questions, and review explanations. Sign out, choose **Fill teacher account**, then **Sign in**, and open **Students** to see the result. The same in-memory repository survives role switching. Restarting the app clears sample data. Sample passage and questions are original demonstration content, not a validated assessment.
 
-The first milestone uses **one Android app with two account roles**. Separate store apps or role-specific application IDs are not yet implemented. In Firebase mode, role comes from the school-provisioned user document; users cannot choose or change it in the app.
+The first milestone uses **one Android app with two account roles**. Separate store apps or role-specific application IDs are not yet implemented. In Firebase mode, users can register as Student or Teacher. Their initial role is stored in their own immutable user profile; it cannot be changed in the app. Teachers only manage their own classes.
 
 ## Included
 
@@ -84,4 +84,8 @@ See [core feature test guide](docs/CORE_FEATURES.md). CI attaches actual sample-
 
 ## Spark connected build
 
-Use CI artifact **reading-circle-spark-apk** for `reading-1eb24`. The app configuration is included; the project owner must enable email/password login, create the database/accounts/profiles, and deploy rules/indexes first. See [setup and teacher-device grading](docs/FIREBASE.md). Keep the project on Spark without a linked billing account. A student submission waits for the teacher to open/refresh the workspace; refresh the student app afterward to see the result. The demo artifact still uses sample accounts and immediate in-memory grading.
+Use CI artifact **reading-circle-spark-apk** for `reading-1eb24`. The app configuration is included; the project owner must enable email/password login, create the database and deploy rules/indexes first; users can then register in the app. See [setup and teacher-device grading](docs/FIREBASE.md). Keep the project on Spark without a linked billing account. A student submission waits for the teacher to open/refresh the workspace; refresh the student app afterward to see the result. The demo artifact still uses sample accounts and immediate in-memory grading.
+
+## Self-registration
+
+Connected users can choose **Create an account** on the login screen. Enter a name, email, password and confirmation, then choose Student or Teacher. Profile setup resumes after an interrupted signup; existing profiles/roles cannot be overwritten. Demo mode shows the form but disables real account creation. Deploy the signup rules before installing the updated APK; see [Firebase setup](docs/FIREBASE.md).

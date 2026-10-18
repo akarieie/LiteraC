@@ -17,17 +17,13 @@ npm --prefix rules-test ci
 
 In Windows Git Bash the same commands work. Alternatively paste `firestore.rules` into Firestore → Rules and publish. Add a collection-scope composite index for collection `submissions`, fields `teacherId` Ascending and `status` Ascending. Wait until it is ready. Do not select test mode or permissive rules to bypass an error.
 
-5. Under Authentication → Users, create a teacher and a student with separate email/password accounts. Copy each UID. In Firestore, use administrator console access to create a document `users/<UID>` for each:
+5. With the signup update installed, users choose **Create an account** and enter a name, email, password (at least 8 characters), confirmation, and Student or Teacher account type. Firebase Authentication creates the login; Firestore creates the matching `users/<UID>` profile automatically. Existing manually provisioned accounts still work.
 
-```json
-{"displayName": "Teacher name", "role": "teacher"}
-```
+The account type is chosen once and cannot be changed in the app. Both teacher and student registration are open by design; a teacher label is self-selected, not verified proof of school employment. A new teacher only manages their own classes/materials/results and cannot read another teacher's roster. Joining a class as a student still requires the owning teacher's approval. Administrator roles and extra profile fields cannot be self-created.
 
-```json
-{"displayName": "Student name", "role": "student"}
-```
+If Auth creation succeeds but Firestore setup fails, the form changes to **Finish your profile**. Retry profile setup without creating a second Auth account. Signing in again or reopening the app also resumes missing-profile setup. Returning to sign-in cancels setup and signs out. Existing profiles are never overwritten by this recovery flow.
 
-The document ID must exactly match the Auth UID. The app has no self-registration and users cannot write their own role. Never share account passwords or administrator/service-account credentials in chat or source code.
+Manual console provisioning remains an alternative: create an Auth account, copy its UID, then create `users/<UID>` with only `displayName` (string) and `role` (`student` or `teacher`). Never share passwords or administrator/service-account credentials in chat or source code.
 
 6. Download the CI artifact **reading-circle-spark-apk** (not the demo artifact). It embeds the uploaded Android app configuration for `reading-1eb24`. No live account is contacted during compilation. A successful build does not prove the console provider, rules, index, or accounts are configured.
 
@@ -51,11 +47,11 @@ Teachers are trusted graders and publishers. A modified teacher client can write
 ## Other authorization boundaries
 
 - Teachers create immutable material and key documents together. Keys stay teacher-only.
-- Joining codes are eight random characters. Provisioned users may look up a known code; listing codes is denied. A code lookup reveals only class/teacher IDs, not a roster.
-- Students create a request using their provisioned display name; the owning teacher approves one requested student at a time. Class size is at most 100.
+- Joining codes are eight random characters. Registered users may look up a known code; listing codes is denied. A code lookup reveals only class/teacher IDs, not a roster.
+- Students create a request using their registered display name; the owning teacher approves one requested student at a time. Class size is at most 100.
 - Assignments require teacher ownership, approved enrollment, an exact published material snapshot, and an optional future due date within 366 days. Deterministic IDs prevent reassignment of the same passage in the same class to the same student.
 - Class rosters and materials are teacher-only. Students read only their assigned snapshots, their own submissions, and their own graded results.
-- No role picker, student-written scores, automatic difficulty advancement, audio recordings, file uploads, or paid AI service is used.
+- No role changes after registration, student-written scores, automatic difficulty advancement, audio recordings, file uploads, or paid AI service is used.
 
 ## Device verification after deployment
 
@@ -73,3 +69,13 @@ Only SDK caching is present. Submissions require an online transaction and are c
 - https://firebase.google.com/docs/firestore/quotas
 - https://firebase.google.com/docs/firestore/security/rules-conditions
 - https://firebase.google.com/docs/projects/learn-more#config-files-objects
+
+## Deploying the signup update
+
+Review/merge the signup PR and pull its code before deploying. On Windows Command Prompt, from the repository root, run this single command after the earlier npm install/login:
+
+```cmd
+rules-test\node_modules\.bin\firebase.cmd deploy --project reading-1eb24 --only firestore:rules
+```
+
+Install the new `reading-circle-spark-apk` afterward. Old rules block profile creation; the new APK alone does not deploy rules. Existing role documents remain immutable. No new indexes, paid service, verification email flow, teacher approval queue, or Cloud Functions are added by signup. Firebase's configured password policy may be stricter than the form's eight-character minimum. Test a fresh teacher and student signup, sign-out/sign-in, duplicate email, and interrupted profile setup on real devices.

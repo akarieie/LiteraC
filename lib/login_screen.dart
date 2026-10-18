@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'auth.dart';
 import 'domain.dart';
 import 'screens.dart';
+import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.repository});
@@ -31,6 +32,13 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _restoring = false);
       if (user != null) await _openWorkspace(user);
     } catch (e) {
+      if (e is AuthenticationFailure && e.code == 'account-not-provisioned') {
+        if (mounted) {
+          setState(() => _restoring = false);
+          await _register(finishProfile: true);
+        }
+        return;
+      }
       // Do not route an account whose school profile could not be verified.
       try {
         await widget.repository.signOut();
@@ -95,6 +103,13 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       user = await widget.repository.signIn(_email.text.trim(), _password.text);
     } catch (e) {
+      if (e is AuthenticationFailure && e.code == 'account-not-provisioned') {
+        if (mounted) {
+          setState(() => _busy = false);
+          await _register(finishProfile: true);
+        }
+        return;
+      }
       if (mounted) {
         setState(() {
           _busy = false;
@@ -115,6 +130,45 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(
           () => _error = 'Could not finish signing out. Please try again.',
         );
+      }
+    }
+  }
+
+  Future<void> _register({bool finishProfile = false}) async {
+    if (_busy || _restoring) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final user = await Navigator.push<ReaderUser>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SignUpScreen(
+            repository: widget.repository,
+            finishProfile: finishProfile,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (user != null) {
+        await _openWorkspace(user);
+      } else {
+        await widget.repository.signOut();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Could not finish account setup. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _password.clear();
+        });
       }
     }
   }
@@ -289,9 +343,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   )
                                 : const Text('Sign in'),
                           ),
+                          TextButton(
+                            onPressed: _busy ? null : _register,
+                            child: const Text('Create an account'),
+                          ),
                           const SizedBox(height: 16),
                           const Text(
-                            'Use the account provided by your school. Your account opens the student or teacher workspace automatically.',
+                            'Sign in or create a student or teacher account. Your account opens the matching workspace.',
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -517,7 +575,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ],
                   const SizedBox(height: 20),
                   const Text(
-                    'Need an account or no longer have access to your email? Contact your teacher or school administrator.',
+                    'Need an account? Return to sign in and choose Create an account. If you no longer have access to your email, contact your school.',
                   ),
                 ],
               ),
