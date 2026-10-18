@@ -38,7 +38,7 @@ Callable functions are in the default `us-central1` region. Endpoints: `createCl
 
 Materials and keys are stored separately. Students receive safe material snapshots in their assignments. Correct keys never come from the client. Explanations are returned with a graded submission. Authentication is required and each endpoint validates the provisioned role. Firestore Rules protect direct client reads/writes; Admin SDK endpoints separately enforce authorization.
 
-The teacher progress list uses student IDs in this milestone; teacher access to named student profiles will require an explicit class-scoped profile model. No recordings are collected.
+Approval stores the student display name in the teacher-owned class roster. Older classes without a stored name fall back to the student ID. Class documents remain unreadable to students and unrelated teachers. No recordings are collected.
 
 ## Offline behavior
 
@@ -57,3 +57,12 @@ Only SDK caching is present. Do not rely on offline grading or background sync. 
 The login form is available in both modes. Connected builds accept only school-provisioned Firebase email/password accounts. A valid school profile determines the workspace; no client role picker grants teacher permissions. Startup waits for the Auth SDK's initial session state and verifies the school profile before routing.
 
 Forgot password requests `sendPasswordResetEmail` and shows a neutral confirmation. Configure your Firebase Authentication email templates, authorized domains, and email/password provider before testing delivery. Reset emails and real credential verification have not been exercised against your project. The app does not create student or teacher accounts.
+
+
+## Core assignment and material fields
+
+`publishMaterial` accepts optional vocabulary as a word-to-meaning map, with up to 20 entries (words up to 80 characters; meanings up to 500). Keys and explanations remain separate from student-visible material snapshots.
+
+`assignMaterial` optionally accepts `studentId` and `dueAtMs`. The selected student must be enrolled in the teacher-owned class; the material must also belong to the teacher. Due dates must be future integer timestamps within 366 days. Omit `studentId` for the whole class. Assignment IDs are deterministic per class/material/student; transactions skip existing recipients and reject a request when every selected recipient already has the assignment. Existing assignments are not silently edited by a repeated call. Overdue status is informational and does not prevent quiz submission.
+
+Recommendation rules run in the teacher UI against permitted, server-graded records. A suggestion itself writes nothing. Reviewing and confirming it calls the same authorized assignment endpoint. No AI service is used.

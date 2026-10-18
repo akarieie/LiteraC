@@ -813,7 +813,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
   String? requiredText(String? v) =>
       (v == null || v.trim().isEmpty) ? 'This field is required.' : null;
   Future<void> save() async {
-    if (busy || !form.currentState!.validate()) return;
+    if (busy || !validateDraft()) return;
     setState(() => busy = true);
     try {
       await widget.repository.publish(
@@ -849,6 +849,36 @@ class _MaterialEditorState extends State<MaterialEditor> {
         setState(() => busy = false);
       }
     }
+  }
+
+  bool validateDraft() {
+    String? problem;
+    if (title.text.trim().isEmpty || title.text.length > 200) {
+      problem = 'Enter a title (up to 200 characters).';
+    } else if (passage.text.trim().isEmpty || passage.text.length > 20000) {
+      problem = 'Enter a passage (up to 20,000 characters).';
+    } else {
+      problem = validateVocabulary(vocabulary.text);
+      for (final entry in questions.indexed) {
+        final q = entry.$2;
+        if (q.prompt.text.trim().isEmpty ||
+            q.prompt.text.length > 1000 ||
+            q.options.any(
+              (o) => o.text.trim().isEmpty || o.text.length > 500,
+            ) ||
+            q.explanation.text.trim().isEmpty ||
+            q.explanation.text.length > 2000) {
+          problem ??=
+              'Complete question ${entry.$1 + 1}, all options, and its explanation.';
+        }
+      }
+    }
+    if (problem != null) {
+      form.currentState?.validate();
+      message(context, problem);
+      return false;
+    }
+    return true;
   }
 
   String? validateVocabulary(String? value) {
@@ -892,7 +922,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
   }
 
   Future<void> preview() async {
-    if (busy || !form.currentState!.validate()) return;
+    if (busy || !validateDraft()) return;
     final material = ReadingMaterial(
       id: 'draft',
       title: title.text.trim(),
@@ -937,6 +967,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
           ),
           const SizedBox(height: 16),
           TextFormField(
+            key: const Key('material-title'),
             controller: title,
             validator: requiredText,
             decoration: const InputDecoration(labelText: 'Title'),
@@ -965,6 +996,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
           ),
           const SizedBox(height: 12),
           TextFormField(
+            key: const Key('material-passage'),
             controller: passage,
             minLines: 5,
             maxLines: 12,
@@ -973,6 +1005,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
           ),
           const SizedBox(height: 12),
           TextFormField(
+            key: const Key('material-vocabulary'),
             controller: vocabulary,
             minLines: 2,
             maxLines: 5,
@@ -995,6 +1028,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
                     Text('Question ${entry.$1 + 1}'),
                     const SizedBox(height: 12),
                     TextFormField(
+                      key: ValueKey('question-${entry.$1}-prompt'),
                       controller: q.prompt,
                       validator: requiredText,
                       decoration: const InputDecoration(labelText: 'Question'),
@@ -1021,6 +1055,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
                       (o) => Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: TextFormField(
+                          key: ValueKey('question-${entry.$1}-option-${o.$1}'),
                           controller: o.$2,
                           validator: requiredText,
                           decoration: InputDecoration(
@@ -1047,6 +1082,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
+                      key: ValueKey('question-${entry.$1}-explanation'),
                       controller: q.explanation,
                       validator: requiredText,
                       decoration: const InputDecoration(

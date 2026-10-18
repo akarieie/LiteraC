@@ -220,8 +220,8 @@ class FirebaseReadingRepository implements ReadingRepository {
     await _call('assignMaterial', {
       'materialId': materialId,
       'classId': classId,
-      if (studentId != null) 'studentId': studentId,
-      if (dueAt != null) 'dueAtMs': dueAt.millisecondsSinceEpoch,
+      'studentId': ?studentId,
+      'dueAtMs': ?dueAt?.millisecondsSinceEpoch,
     });
   }
 

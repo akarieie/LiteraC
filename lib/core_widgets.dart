@@ -3,7 +3,7 @@ import 'domain.dart';
 import 'practice.dart';
 
 String practiceError(Object error) => error is StateError
-    ? '${error.message}'
+    ? error.message
     : 'Could not save this change. Check your connection and try again.';
 
 class MaterialPreviewScreen extends StatelessWidget {

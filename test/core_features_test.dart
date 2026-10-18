@@ -220,7 +220,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Recent skill evidence'), findsOneWidget);
   });
-  testWidgets('draft preview keeps vocabulary and answers without publishing', (
+  testWidgets('draft preview displays answers without publishing', (
     tester,
   ) async {
     final repo = DemoRepository();
@@ -271,6 +271,63 @@ void main() {
       await tester.pumpAndSettle();
       expect((await repo.tasks()).length, before + 1);
       expect((await repo.tasks()).last.studentId, 'student-demo');
+    },
+  );
+  testWidgets(
+    'editor validates off-screen fields before preview and preserves draft vocabulary',
+    (tester) async {
+      final repo = DemoRepository();
+      await repo.signIn(DemoAccounts.teacherEmail, DemoAccounts.password);
+      final count = (await repo.materials()).length;
+      await tester.pumpWidget(
+        MaterialApp(home: MaterialEditor(repository: repo)),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Preview material'), 400);
+      await tester.tap(find.text('Preview material'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Enter a title (up to 200 characters).'),
+        findsOneWidget,
+      );
+      expect(find.text('Material preview'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('material-title')),
+        -400,
+      );
+      Future<void> fill(String key, String value) async {
+        final field = find.byKey(ValueKey(key));
+        await reveal(tester, field);
+        await tester.enterText(field, value);
+      }
+
+      await fill('material-title', 'A complete draft');
+      await fill('material-passage', 'Evidence can help explain a decision.');
+      await fill(
+        'material-vocabulary',
+        'evidence = Information supporting a claim.',
+      );
+      await fill('question-0-prompt', 'What can help explain a decision?');
+      await fill('question-0-option-0', 'Evidence');
+      await fill('question-0-option-1', 'A guess');
+      await fill('question-0-option-2', 'A slogan');
+      await fill('question-0-explanation', 'The passage identifies evidence.');
+      await reveal(tester, find.text('Preview material'));
+      await tester.tap(find.text('Preview material'));
+      await tester.pumpAndSettle();
+      expect(find.text('Material preview'), findsOneWidget);
+      expect(find.text('Information supporting a claim.'), findsOneWidget);
+      expect((await repo.materials()).length, count);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Publish material'));
+      await tester.tap(find.text('Publish material'));
+      await tester.pumpAndSettle();
+      expect((await repo.materials()).length, count + 1);
+      expect(
+        (await repo.materials()).last.vocabulary['evidence'],
+        'Information supporting a claim.',
+      );
     },
   );
 }
