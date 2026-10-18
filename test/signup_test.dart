@@ -18,15 +18,17 @@ class RegistrationRepository extends DemoRepository {
   bool get isDemo => false;
   @override
   Future<ReaderUser?> currentUser() async {
-    if (missingProfile)
+    if (missingProfile) {
       throw const AuthenticationFailure('account-not-provisioned');
+    }
     return null;
   }
 
   @override
   Future<ReaderUser> signIn(String email, String password) async {
-    if (missingProfile)
+    if (missingProfile) {
       throw const AuthenticationFailure('account-not-provisioned');
+    }
     return ReaderUser('new', 'Reader', UserRole.student);
   }
 
