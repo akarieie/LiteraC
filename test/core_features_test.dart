@@ -50,6 +50,7 @@ ReadingMaterial candidate(
 );
 
 Future<void> reveal(WidgetTester tester, Finder finder) async {
+  await tester.pumpAndSettle();
   if (finder.evaluate().isEmpty) {
     await tester.scrollUntilVisible(
       finder,
@@ -58,6 +59,7 @@ Future<void> reveal(WidgetTester tester, Finder finder) async {
     );
   }
   await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -319,6 +321,7 @@ void main() {
         final field = find.byKey(ValueKey(key));
         await reveal(tester, field);
         await tester.enterText(field, value);
+        await tester.pumpAndSettle();
       }
 
       await fill('material-title', 'A complete draft');

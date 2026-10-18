@@ -814,6 +814,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
       (v == null || v.trim().isEmpty) ? 'This field is required.' : null;
   Future<void> save() async {
     if (busy || !validateDraft()) return;
+    FocusScope.of(context).unfocus();
     setState(() => busy = true);
     try {
       await widget.repository.publish(
@@ -923,6 +924,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
 
   Future<void> preview() async {
     if (busy || !validateDraft()) return;
+    FocusScope.of(context).unfocus();
     final material = ReadingMaterial(
       id: 'draft',
       title: title.text.trim(),
