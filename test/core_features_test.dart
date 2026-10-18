@@ -343,6 +343,7 @@ void main() {
       expect((await repo.materials()).length, count);
       await tester.pageBack();
       await tester.pumpAndSettle();
+      expect(find.text('This field is required.'), findsNothing);
       await reveal(tester, find.text('Publish material'));
       await tester.tap(find.text('Publish material'));
       await tester.pumpAndSettle();

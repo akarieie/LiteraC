@@ -879,6 +879,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
       message(context, problem);
       return false;
     }
+    form.currentState?.validate();
     return true;
   }
 
