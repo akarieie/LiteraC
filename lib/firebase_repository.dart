@@ -1,6 +1,6 @@
+import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'dart:math';
 import 'grading.dart';
 import 'domain.dart';
 import 'auth.dart';
@@ -226,8 +226,9 @@ class FirebaseReadingRepository implements ReadingRepository {
       final j = (await tx.get(request)).data();
       if (j == null) throw StateError('This request is no longer waiting.');
       final students = List<String>.from(c['students'] as List);
-      if (students.length >= 100)
+      if (students.length >= 100) {
         throw StateError('Class limit is 100 students.');
+      }
       if (!students.contains(studentId)) students.add(studentId);
       tx.update(room, {
         'students': students,
@@ -243,8 +244,9 @@ class FirebaseReadingRepository implements ReadingRepository {
   @override
   Future<void> createClass(String name) async {
     name = name.trim();
-    if (name.isEmpty || name.length > 100)
+    if (name.isEmpty || name.length > 100) {
       throw StateError('Enter a class name up to 100 characters.');
+    }
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final random = Random.secure();
     for (var retry = 0; retry < 5; retry++) {
@@ -282,11 +284,13 @@ class FirebaseReadingRepository implements ReadingRepository {
     final material = (await _db.collection('materials').doc(materialId).get())
         .data()!;
     final enrolled = List<String>.from(room['students'] as List);
-    if (studentId != null && !enrolled.contains(studentId))
+    if (studentId != null && !enrolled.contains(studentId)) {
       throw StateError('Student is not enrolled.');
+    }
     final targets = studentId == null ? enrolled : [studentId];
-    if (targets.isEmpty)
+    if (targets.isEmpty) {
       throw StateError('Approve a student before assigning.');
+    }
     if (dueAt != null &&
         (!dueAt.isAfter(DateTime.now()) ||
             dueAt.isAfter(DateTime.now().add(const Duration(days: 366))))) {
@@ -303,8 +307,9 @@ class FirebaseReadingRepository implements ReadingRepository {
       for (final ref in refs) {
         existing.add((await tx.get(ref)).exists);
       }
-      if (existing.every((e) => e))
+      if (existing.every((e) => e)) {
         throw StateError('The selected students already have this passage.');
+      }
       for (var i = 0; i < refs.length; i++) {
         if (existing[i]) continue;
         tx.set(refs[i], {

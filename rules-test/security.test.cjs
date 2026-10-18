@@ -11,7 +11,11 @@ const material={teacherId:'teacher',title:'Rainwater',passage:'The class saves r
   difficulty:'Introductory',language:'English',vocabulary:{rainwater:'Rain collected for use.'},
   questions:[{prompt:'What does the class save?',options:['Rainwater','Paper','Soil'],skill:'Supporting details'}]};
 const key={teacherId:'teacher',keys:[0],explanations:['The passage says rainwater.']};
-const db=uid=>uid?env.authenticatedContext(uid).firestore():env.unauthenticatedContext().firestore();
+const clients=new Map();
+function db(uid) {
+  if(!clients.has(uid)) clients.set(uid,uid?env.authenticatedContext(uid).firestore():env.unauthenticatedContext().firestore());
+  return clients.get(uid);
+}
 before(async()=>{
   env=await initializeTestEnvironment({projectId:'demo-reading-circle',firestore:{rules:fs.readFileSync('../firestore.rules','utf8')}});
   await env.withSecurityRulesDisabled(async c=>{

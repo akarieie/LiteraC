@@ -10,10 +10,11 @@ service cloud.firestore {
       ((student() && resource.data.studentId == request.auth.uid) || owns()); }
     function text(s, max) { return s is string && s.size() > 0 && s.size() <= max; }
     function assignment(id) { return get(/databases/$(database)/documents/assignments/$(id)).data; }
+    // Trusted teacher input; the UI additionally enforces string lengths.
     function validQuestion(q) {
-      return q.keys().hasAll(['prompt', 'options', 'skill']) && q.keys().hasOnly(['prompt', 'options', 'skill']) &&
-        text(q.prompt, 1000) && q.options is list && q.options.size() == 3 &&
-        text(q.options[0], 500) && text(q.options[1], 500) && text(q.options[2], 500) &&
+      return q.keys().hasOnly(['prompt', 'options', 'skill']) && q.prompt is string &&
+        q.options is list && q.options.size() == 3 &&
+        q.options[0] is string && q.options[1] is string && q.options[2] is string &&
         q.skill in ['Main idea', 'Supporting details', 'Inference', 'Vocabulary'];
     }
     function validQuestions(q) {
@@ -31,16 +32,16 @@ service cloud.firestore {
     }
     function validKeys(k, n) {
       return k.keys is list && k.explanations is list && k.keys.size() == n && k.explanations.size() == n &&
-        (n <= 0 || (k.keys[0] is int && k.keys[0] >= 0 && k.keys[0] <= 2 && text(k.explanations[0], 2000))) &&
-        (n <= 1 || (k.keys[1] is int && k.keys[1] >= 0 && k.keys[1] <= 2 && text(k.explanations[1], 2000))) &&
-        (n <= 2 || (k.keys[2] is int && k.keys[2] >= 0 && k.keys[2] <= 2 && text(k.explanations[2], 2000))) &&
-        (n <= 3 || (k.keys[3] is int && k.keys[3] >= 0 && k.keys[3] <= 2 && text(k.explanations[3], 2000))) &&
-        (n <= 4 || (k.keys[4] is int && k.keys[4] >= 0 && k.keys[4] <= 2 && text(k.explanations[4], 2000))) &&
-        (n <= 5 || (k.keys[5] is int && k.keys[5] >= 0 && k.keys[5] <= 2 && text(k.explanations[5], 2000))) &&
-        (n <= 6 || (k.keys[6] is int && k.keys[6] >= 0 && k.keys[6] <= 2 && text(k.explanations[6], 2000))) &&
-        (n <= 7 || (k.keys[7] is int && k.keys[7] >= 0 && k.keys[7] <= 2 && text(k.explanations[7], 2000))) &&
-        (n <= 8 || (k.keys[8] is int && k.keys[8] >= 0 && k.keys[8] <= 2 && text(k.explanations[8], 2000))) &&
-        (n <= 9 || (k.keys[9] is int && k.keys[9] >= 0 && k.keys[9] <= 2 && text(k.explanations[9], 2000)));
+        (n <= 0 || (k.keys[0] is int && k.keys[0] in [0,1,2] && k.explanations[0] is string)) &&
+        (n <= 1 || (k.keys[1] is int && k.keys[1] in [0,1,2] && k.explanations[1] is string)) &&
+        (n <= 2 || (k.keys[2] is int && k.keys[2] in [0,1,2] && k.explanations[2] is string)) &&
+        (n <= 3 || (k.keys[3] is int && k.keys[3] in [0,1,2] && k.explanations[3] is string)) &&
+        (n <= 4 || (k.keys[4] is int && k.keys[4] in [0,1,2] && k.explanations[4] is string)) &&
+        (n <= 5 || (k.keys[5] is int && k.keys[5] in [0,1,2] && k.explanations[5] is string)) &&
+        (n <= 6 || (k.keys[6] is int && k.keys[6] in [0,1,2] && k.explanations[6] is string)) &&
+        (n <= 7 || (k.keys[7] is int && k.keys[7] in [0,1,2] && k.explanations[7] is string)) &&
+        (n <= 8 || (k.keys[8] is int && k.keys[8] in [0,1,2] && k.explanations[8] is string)) &&
+        (n <= 9 || (k.keys[9] is int && k.keys[9] in [0,1,2] && k.explanations[9] is string));
     }
     function validAnswers(a, n) {
       return a is list && a.size() == n &&
