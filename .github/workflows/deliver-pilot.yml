@@ -1,0 +1,53 @@
+name: Deliver to Firebase pilot testers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pilot-delivery
+  cancel-in-progress: false
+jobs:
+  signed-build:
+    uses: ./.github/workflows/release.yml
+    secrets: inherit
+  deliver:
+    needs: signed-build
+    environment: pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: reading-circle-signed-pilot-apk
+          path: pilot-build
+      - run: npm ci
+        working-directory: functions
+      - run: npm ci
+        working-directory: rules-test
+      - name: Prepare pilot credentials
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_CONFIG: ${{ secrets.FIREBASE_ANDROID_DART_DEFINES_JSON }}
+          TESTER_GROUPS: ${{ secrets.FIREBASE_TESTER_GROUPS }}
+        run: python3 tool/delivery_config.py
+      - name: Deploy backend and access rules
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/reading-circle-service-account.json
+        run: |
+          project_id=$(python3 -c 'import json; print(json.load(open("pilot-target.json"))["project"])')
+          ./rules-test/node_modules/.bin/firebase deploy --non-interactive --project "$project_id" --only functions,firestore:rules,firestore:indexes
+      - name: Deliver APK to configured pilot group
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/reading-circle-service-account.json
+        run: |
+          project_id=$(python3 -c 'import json; print(json.load(open("pilot-target.json"))["project"])')
+          app_id=$(python3 -c 'import json; print(json.load(open("pilot-target.json"))["app"])')
+          groups=$(python3 -c 'import json; print(json.load(open("pilot-target.json"))["groups"])')
+          ./rules-test/node_modules/.bin/firebase appdistribution:distribute pilot-build/app-release.apk --project "$project_id" --app "$app_id" --groups "$groups" --release-notes "Reading Circle pilot build $GITHUB_RUN_NUMBER"
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/reading-circle-service-account.json" pilot-target.json
