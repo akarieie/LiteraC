@@ -168,3 +168,20 @@ test('ten-answer submissions and duplicate-safe grading transaction',async()=>{
   await Promise.all([grade(),grade()]);
   assert.equal((await getDoc(doc(teacher,'attempts',id))).data().correct,10);
 });
+test('whole-class batch can assign 100 enrolled students; a 101st approval is denied',async()=>{
+  const r=await room(),mid=await publish();
+  const students=Array.from({length:100},(_,i)=>'member'+i);
+  await env.withSecurityRulesDisabled(async c=>{
+    await updateDoc(doc(c.firestore(),'classes',r.id),{students,studentNames:Object.fromEntries(students.map(s=>[s,s]))});
+  });
+  const teacher=db('teacher'),b=writeBatch(teacher);
+  for(const uid of students) {
+    b.set(doc(teacher,'assignments',r.id+'_'+mid+'_'+uid),{
+      teacherId:'teacher',studentId:uid,classId:r.id,materialId:mid,material,dueAtMs:null});
+  }
+  await assertSucceeds(b.commit());
+  await assertSucceeds(setDoc(doc(db('student'),'joinRequests',r.id+'_student'),{
+    classId:r.id,teacherId:'teacher',studentId:'student',name:'student'}));
+  await assertFails(updateDoc(doc(teacher,'classes',r.id),{
+    students:[...students,'student'],studentNames:{...Object.fromEntries(students.map(s=>[s,s])),student:'student'}}));
+});
