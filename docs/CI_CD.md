@@ -2,20 +2,25 @@
 
 ## Repository setup
 
-Repository: https://github.com/akarieie/Mobile-App. The project files belong at the repository root, with `pubspec.yaml` and `.github/` alongside each other. Flutter and npm lockfiles are committed. Credentials and signing files must remain outside version control.
+Create an empty GitHub repository, then push the **contents of this project folder** so `pubspec.yaml` and `.github/` are at the repository root. Commit `pubspec.lock` and both npm lockfiles. Do not commit credentials or signing files.
 
-Create a feature branch for changes and open a pull request to main. The initial starter pull request runs checks and builds a demo APK without Firebase secrets.
+```bash
+git init -b main
+git add .
+git commit -m "Start Grades 7–10 reading app and CI workflows"
+git remote add origin YOUR_REPOSITORY_GIT_URL
+git push -u origin main
+```
 
-Enable branch protection requiring the `flutter`, `backend`, and `rules` checks. Keep working changes on feature branches and merge through pull requests.
+Enable branch protection requiring the `flutter` and `rules` checks. Keep working changes on feature branches and merge through pull requests.
 
 ## Continuous integration
 
 `ci.yml` runs on PRs, pushes to main/develop, and manual dispatch:
 
 1. Flutter 3.38.5, Dart format, static analysis and Flutter tests.
-2. TypeScript build and grading tests on Node 22.
-3. Firestore Rules tests and direct callable-handler integration tests against the local Firestore emulator, using a demo project. The latter exercise backend logic without HTTP transport.
-4. Demo debug APK attached to the successful Flutter job for 14 days. This artifact is sample-data mode and is not a production release. Download it from the workflow's Artifacts section.
+2. Client-SDK Firestore Security Rules and workflow integration tests against the local emulator (`demo-reading-circle`), including teacher grading.
+3. Demo and Spark-connected debug APKs attached to the successful Flutter job for 14 days. The demo artifact is sample-data mode. `reading-circle-spark-apk` connects to `reading-1eb24` after console setup. Neither debug artifact is a production release. Download it from the workflow's Artifacts section.
 
 The platform scaffold is generated with a fixed Flutter version. Third-party actions use version tags; consider pinning reviewed action commit SHAs under your repository policy.
 
@@ -37,14 +42,14 @@ Run **Signed pilot build** through Actions → Run workflow on a reviewed branch
 
 ## Continuous delivery to pilot testers
 
-`deliver-pilot.yml` provides a manually triggered pipeline that validates, builds, deploys backend/rules, then distributes the signed APK through Firebase App Distribution. It additionally needs environment secrets:
+`deliver-pilot.yml` provides a manually triggered pipeline that validates, builds, deploys Firestore rules/indexes only, then distributes the signed APK through Firebase App Distribution. It additionally needs environment secrets:
 
 | Secret | Value |
 | --- | --- |
-| FIREBASE_SERVICE_ACCOUNT_JSON | Service account credentials authorized to deploy the selected project's functions/rules and distribute builds |
+| FIREBASE_SERVICE_ACCOUNT_JSON | Service account credentials authorized to deploy the selected project's Firestore rules/indexes and distribute builds |
 | FIREBASE_TESTER_GROUPS | Existing Firebase App Distribution group aliases, comma separated |
 
-Use a dedicated pilot project. Configure tester groups and project permissions in Firebase before running delivery. All actions use the selected branch; review its backend and rules changes before approving the `pilot` environment. Do not use the production school project for an initial trial.
+Use a dedicated pilot project. Configure tester groups and project permissions in Firebase before running delivery. All actions use the selected branch; review its rules changes before approving the `pilot` environment. Do not use the production school project for an initial trial.
 
 Deployment credentials need project-specific IAM permissions; follow Firebase's documentation and your school's access policy. The workflow uses Application Default Credentials. Never paste service account keys into source code or workflow YAML.
 
@@ -55,3 +60,7 @@ Deployment credentials need project-specific IAM permissions; follow Firebase's 
 - https://docs.github.com/en/actions/tutorials/store-and-share-data
 - https://firebase.google.com/docs/app-distribution/android/distribute-cli
 - https://firebase.google.com/docs/cli#cli-ci-systems
+
+## Spark billing boundary
+
+Active deployment workflows use `--only firestore:rules,firestore:indexes`. Cloud Functions are not installed, tested, or deployed by these workflows. No cloud deployment runs on a pull request. The optional signed delivery workflow still needs administrator credentials and signing secrets; use the connected debug artifact for the initial two-device test. If branch protection requires the old `backend` check, remove that obsolete requirement; keep `flutter` and `rules`.

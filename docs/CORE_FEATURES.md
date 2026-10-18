@@ -1,3 +1,5 @@
+> **Spark connected mode:** after a student submits, the task shows Awaiting grading. The teacher must open or refresh the workspace to grade, then the student refreshes to view the result. Demo mode still grades immediately. See [Firebase setup](FIREBASE.md).
+
 # Core features and demo test guide
 
 ## Teacher → student → teacher
@@ -34,6 +36,6 @@ Recent skill evidence displays correct/answered counts for the current group. Sc
 - One assignment per class/material/student. Whole-class assignment skips recipients already assigned. Repeated all-duplicate requests show an error rather than creating more work.
 - Due dates use the teacher device’s local date at 11:59 PM and are stored as timestamps. Student displays use their device timezone. Overdue practice stays open.
 - Task status is recalculated when the screen refreshes or rebuilds. A completed task is Completed even after its due date.
-- Quiz grading remains on the backend in Firebase mode. Sample mode grades only in memory.
+- In connected mode, student answers are immutable; the owning teacher grades them on opening/refreshing the workspace. Students refresh afterward for results. Sample mode grades immediately in memory.
 
 Offline drafts, bookmarks, automatic difficulty advancement, teacher messages, and separate role APKs are not included in this milestone.

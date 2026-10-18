@@ -2,23 +2,169 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function owns() { return signedIn() && resource.data.teacherId == request.auth.uid; }
-    match /users/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow write: if false;
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function teacher() { return signedIn() && profile().role == 'teacher'; }
+    function student() { return signedIn() && profile().role == 'student'; }
+    function owns() { return teacher() && resource.data.teacherId == request.auth.uid; }
+    function participant() { return signedIn() &&
+      ((student() && resource.data.studentId == request.auth.uid) || owns()); }
+    function text(s, max) { return s is string && s.size() > 0 && s.size() <= max; }
+    function assignment(id) { return get(/databases/$(database)/documents/assignments/$(id)).data; }
+    // Trusted teacher input; the UI additionally enforces string lengths.
+    function validQuestion(q) {
+      return q.keys().hasOnly(['prompt', 'options', 'skill']) && q.prompt is string &&
+        q.options is list && q.options.size() == 3 &&
+        q.options[0] is string && q.options[1] is string && q.options[2] is string &&
+        q.skill in ['Main idea', 'Supporting details', 'Inference', 'Vocabulary'];
     }
-    match /classes/{id} { allow read: if owns(); allow write: if false; }
-    match /classCodes/{code} { allow read, write: if false; }
-    match /joinRequests/{id} { allow read: if owns(); allow write: if false; }
-    match /materials/{id} { allow read: if owns(); allow write: if false; }
-    match /answerKeys/{id} { allow read: if owns(); allow write: if false; }
+    function validQuestions(q) {
+      return q is list && q.size() >= 1 && q.size() <= 10 &&
+        (q.size() <= 0 || validQuestion(q[0])) &&
+        (q.size() <= 1 || validQuestion(q[1])) &&
+        (q.size() <= 2 || validQuestion(q[2])) &&
+        (q.size() <= 3 || validQuestion(q[3])) &&
+        (q.size() <= 4 || validQuestion(q[4])) &&
+        (q.size() <= 5 || validQuestion(q[5])) &&
+        (q.size() <= 6 || validQuestion(q[6])) &&
+        (q.size() <= 7 || validQuestion(q[7])) &&
+        (q.size() <= 8 || validQuestion(q[8])) &&
+        (q.size() <= 9 || validQuestion(q[9]));
+    }
+    function validKeys(k, n) {
+      return k.keys is list && k.explanations is list && k.keys.size() == n && k.explanations.size() == n &&
+        (n <= 0 || (k.keys[0] is int && k.keys[0] in [0,1,2] && k.explanations[0] is string)) &&
+        (n <= 1 || (k.keys[1] is int && k.keys[1] in [0,1,2] && k.explanations[1] is string)) &&
+        (n <= 2 || (k.keys[2] is int && k.keys[2] in [0,1,2] && k.explanations[2] is string)) &&
+        (n <= 3 || (k.keys[3] is int && k.keys[3] in [0,1,2] && k.explanations[3] is string)) &&
+        (n <= 4 || (k.keys[4] is int && k.keys[4] in [0,1,2] && k.explanations[4] is string)) &&
+        (n <= 5 || (k.keys[5] is int && k.keys[5] in [0,1,2] && k.explanations[5] is string)) &&
+        (n <= 6 || (k.keys[6] is int && k.keys[6] in [0,1,2] && k.explanations[6] is string)) &&
+        (n <= 7 || (k.keys[7] is int && k.keys[7] in [0,1,2] && k.explanations[7] is string)) &&
+        (n <= 8 || (k.keys[8] is int && k.keys[8] in [0,1,2] && k.explanations[8] is string)) &&
+        (n <= 9 || (k.keys[9] is int && k.keys[9] in [0,1,2] && k.explanations[9] is string));
+    }
+    function validAnswers(a, n) {
+      return a is list && a.size() == n &&
+        (n <= 0 || (a[0] is int && a[0] >= 0 && a[0] <= 2)) &&
+        (n <= 1 || (a[1] is int && a[1] >= 0 && a[1] <= 2)) &&
+        (n <= 2 || (a[2] is int && a[2] >= 0 && a[2] <= 2)) &&
+        (n <= 3 || (a[3] is int && a[3] >= 0 && a[3] <= 2)) &&
+        (n <= 4 || (a[4] is int && a[4] >= 0 && a[4] <= 2)) &&
+        (n <= 5 || (a[5] is int && a[5] >= 0 && a[5] <= 2)) &&
+        (n <= 6 || (a[6] is int && a[6] >= 0 && a[6] <= 2)) &&
+        (n <= 7 || (a[7] is int && a[7] >= 0 && a[7] <= 2)) &&
+        (n <= 8 || (a[8] is int && a[8] >= 0 && a[8] <= 2)) &&
+        (n <= 9 || (a[9] is int && a[9] >= 0 && a[9] <= 2));
+    }
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+    match /classes/{id} {
+      allow read: if owns();
+      allow create: if teacher() && request.resource.data.keys().hasOnly(['teacherId','name','code','students','studentNames']) &&
+        request.resource.data.teacherId == request.auth.uid && text(request.resource.data.name, 100) &&
+        request.resource.data.students == [] && request.resource.data.studentNames == {} &&
+        request.resource.data.code.matches('^[A-HJ-NP-Z2-9]{8}$') &&
+        getAfter(/databases/$(database)/documents/classCodes/$(request.resource.data.code)).data ==
+          {'teacherId': request.auth.uid, 'classId': id};
+      function approve() {
+        let d = request.resource.data;
+        let added = d.students.removeAll(resource.data.students);
+        let uid = added[0];
+        let j = get(/databases/$(database)/documents/joinRequests/$(id + '_' + uid)).data;
+        return d.diff(resource.data).affectedKeys().hasOnly(['students','studentNames']) &&
+          added.size() == 1 && !(uid in resource.data.students) && d.students == resource.data.students.concat(added) &&
+          d.students.size() <= 100 && d.studentNames.diff(resource.data.studentNames).affectedKeys() == added.toSet() &&
+          j.classId == id && j.studentId == uid && j.teacherId == request.auth.uid && d.studentNames[uid] == j.name;
+      }
+      allow update: if owns() && approve();
+      allow delete: if false;
+    }
+    match /classCodes/{code} {
+      allow get: if student() || teacher();
+      allow list: if false;
+      allow create: if teacher() && code.matches('^[A-HJ-NP-Z2-9]{8}$') &&
+        request.resource.data.keys().hasOnly(['teacherId','classId']) && request.resource.data.teacherId == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.code == code &&
+        getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /joinRequests/{id} {
+      allow get: if owns() || (student() && id == resource.data.classId + '_' + request.auth.uid) ||
+        (student() && !exists(/databases/$(database)/documents/joinRequests/$(id)));
+      allow list: if owns();
+      allow create: if student() && request.resource.data.keys().hasOnly(['classId','studentId','teacherId','name']) &&
+        request.resource.data.studentId == request.auth.uid && id == request.resource.data.classId + '_' + request.auth.uid &&
+        request.resource.data.name == profile().displayName &&
+        request.resource.data.teacherId == get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId &&
+        !(request.auth.uid in get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.students);
+      allow delete: if owns();
+      allow update: if false;
+    }
+    match /materials/{id} {
+      allow read: if owns();
+      allow create: if teacher() && request.resource.data.keys().hasOnly(['teacherId','title','passage','grade','difficulty','language','questions','vocabulary']) &&
+        request.resource.data.teacherId == request.auth.uid && text(request.resource.data.title, 200) && text(request.resource.data.passage, 20000) &&
+        request.resource.data.grade is int && request.resource.data.grade >= 7 && request.resource.data.grade <= 10 &&
+        request.resource.data.difficulty in ['Introductory','Developing','Challenging'] && request.resource.data.language == 'English' &&
+        request.resource.data.vocabulary is map && request.resource.data.vocabulary.size() <= 20 && validQuestions(request.resource.data.questions) &&
+        getAfter(/databases/$(database)/documents/answerKeys/$(id)).data.teacherId == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /answerKeys/{id} {
+      allow read: if owns();
+      allow create: if teacher() && request.resource.data.keys().hasOnly(['teacherId','keys','explanations']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/materials/$(id)).data.teacherId == request.auth.uid &&
+        validKeys(request.resource.data, getAfter(/databases/$(database)/documents/materials/$(id)).data.questions.size());
+      allow update, delete: if false;
+    }
     match /assignments/{id} {
-      allow read: if signedIn() && (resource.data.studentId == request.auth.uid || resource.data.teacherId == request.auth.uid);
-      allow write: if false;
+      allow get: if participant() || (teacher() && !exists(/databases/$(database)/documents/assignments/$(id)));
+      allow list: if participant();
+      allow create: if teacher() && request.resource.data.keys().hasOnly(['teacherId','studentId','classId','materialId','material','dueAtMs']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        id == request.resource.data.classId + '_' + request.resource.data.materialId + '_' + request.resource.data.studentId &&
+        get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid &&
+        request.resource.data.studentId in get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.students &&
+        request.resource.data.material == get(/databases/$(database)/documents/materials/$(request.resource.data.materialId)).data &&
+        request.resource.data.material.teacherId == request.auth.uid &&
+        (request.resource.data.dueAtMs == null || (request.resource.data.dueAtMs is int &&
+          request.resource.data.dueAtMs > request.time.toMillis() && request.resource.data.dueAtMs <= request.time.toMillis() + 31622400000));
+      allow update, delete: if false;
+    }
+    match /submissions/{id} {
+      allow get: if participant() || (signedIn() && !exists(/databases/$(database)/documents/submissions/$(id)) &&
+        ((student() && assignment(id).studentId == request.auth.uid) || (teacher() && assignment(id).teacherId == request.auth.uid)));
+      allow list: if participant();
+      allow create: if student() && request.resource.data.keys().hasOnly(['assignmentId','studentId','teacherId','answers','status','createdAt']) &&
+        request.resource.data.assignmentId == id && request.resource.data.studentId == request.auth.uid &&
+        assignment(id).studentId == request.auth.uid && request.resource.data.teacherId == assignment(id).teacherId &&
+        request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time &&
+        validAnswers(request.resource.data.answers, assignment(id).material.questions.size());
+      allow update: if owns() && resource.data.status == 'pending' && request.resource.data.status == 'graded' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+        getAfter(/databases/$(database)/documents/attempts/$(id)).data.assignmentId == id;
+      allow delete: if false;
     }
     match /attempts/{id} {
-      allow read: if signedIn() && (resource.data.studentId == request.auth.uid || resource.data.teacherId == request.auth.uid);
-      allow write: if false;
+      allow get: if participant() || (signedIn() && !exists(/databases/$(database)/documents/attempts/$(id)) &&
+        ((student() && assignment(id).studentId == request.auth.uid) || (teacher() && assignment(id).teacherId == request.auth.uid)));
+      allow list: if participant();
+      allow create: if teacher() && request.resource.data.keys().hasOnly(['assignmentId','studentId','teacherId','materialId','title','grade','difficulty','language','correct','total','skills','feedback','attemptNumber','createdAt']) &&
+        assignment(id).teacherId == request.auth.uid && request.resource.data.teacherId == request.auth.uid &&
+        request.resource.data.studentId == assignment(id).studentId && request.resource.data.assignmentId == id &&
+        request.resource.data.materialId == assignment(id).materialId && request.resource.data.title == assignment(id).material.title &&
+        request.resource.data.grade == assignment(id).material.grade && request.resource.data.difficulty == assignment(id).material.difficulty &&
+        request.resource.data.language == assignment(id).material.language &&
+        request.resource.data.total == assignment(id).material.questions.size() && request.resource.data.correct is int &&
+        request.resource.data.correct >= 0 && request.resource.data.correct <= request.resource.data.total &&
+        request.resource.data.skills is map && request.resource.data.feedback is list && request.resource.data.feedback.size() == request.resource.data.total &&
+        request.resource.data.attemptNumber == 1 && request.resource.data.createdAt == request.time &&
+        get(/databases/$(database)/documents/submissions/$(id)).data.status == 'pending' &&
+        getAfter(/databases/$(database)/documents/submissions/$(id)).data.status == 'graded';
+      allow update, delete: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }

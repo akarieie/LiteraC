@@ -14,6 +14,7 @@ String taskStatus(ReadingTask task, List<ReadingResult> results, DateTime now) {
   if (taskCompleted(task, results)) {
     return 'Completed';
   }
+  if (task.submitted) return 'Awaiting grading';
   if (task.dueAt != null && task.dueAt!.isBefore(now)) {
     return 'Overdue';
   }

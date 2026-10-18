@@ -257,7 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: ['All', 'To do', 'Overdue', 'Completed']
+          children: ['All', 'To do', 'Awaiting grading', 'Overdue', 'Completed']
               .map(
                 (filter) => ChoiceChip(
                   label: Text(filter),
@@ -317,6 +317,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 MaterialPageRoute<void>(
                   builder: (_) => ResultScreen(result: r),
                 ),
+              );
+            } else if (t.submitted) {
+              message(
+                context,
+                'Answers saved. Your result will appear after your teacher opens or refreshes their workspace.',
               );
             } else {
               await Navigator.push(
@@ -525,7 +530,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return [
       heading(
         'Small steps, visible progress.',
-        'Your class reading activity at a glance.',
+        widget.repository.isDemo
+            ? 'Your class reading activity at a glance.'
+            : 'Opening or refreshing this workspace grades up to 100 waiting submissions. Refresh again if more are waiting.',
       ),
       stat('Classes', '${classes.length}'),
       stat('Student tasks', '${tasks.length}'),
@@ -670,6 +677,25 @@ class _QuizScreenState extends State<QuizScreen> {
       if (mounted) {
         Navigator.pop(context, true);
       }
+    } on SubmissionPending {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const Text('Answers saved'),
+          content: const Text(
+            'Awaiting grading. Your result will appear after your teacher opens or refreshes their workspace. Refresh your task list to check.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      );
+      if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (mounted) {
         message(

@@ -47,10 +47,12 @@ class ReadingTask {
     this.material,
     this.studentId, {
     this.classId = '',
+    this.submitted = false,
     this.dueAt,
   });
   final String id, studentId;
   final String classId;
+  final bool submitted;
   final DateTime? dueAt;
   final ReadingMaterial material;
 }
@@ -131,4 +133,9 @@ abstract class ReadingRepository {
     required List<String> explanations,
     Map<String, String> vocabulary = const {},
   });
+}
+
+/// The immutable answers were accepted, but a teacher has not graded them yet.
+class SubmissionPending implements Exception {
+  const SubmissionPending();
 }
