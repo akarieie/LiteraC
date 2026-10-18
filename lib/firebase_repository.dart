@@ -1,7 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'domain.dart';
+import 'auth.dart';
 
 class FirebaseReadingRepository implements ReadingRepository {
   final _auth = FirebaseAuth.instance;
@@ -14,12 +16,14 @@ class FirebaseReadingRepository implements ReadingRepository {
       (await _functions.httpsCallable(name).call<dynamic>(data)).data;
   @override
   Future<ReaderUser?> currentUser() async {
-    final authUser = _auth.currentUser;
+    final authUser = await _auth.authStateChanges().first;
     if (authUser == null) return null;
     final doc = await _db.collection('users').doc(authUser.uid).get();
     final m = doc.data();
-    if (m == null || !['student', 'teacher'].contains(m['role'])) {
-      throw StateError('School account not provisioned.');
+    if (m == null ||
+        !['student', 'teacher'].contains(m['role']) ||
+        m['displayName'] is! String) {
+      throw const AuthenticationFailure('account-not-provisioned');
     }
     return _user = ReaderUser(
       authUser.uid,
@@ -30,12 +34,33 @@ class FirebaseReadingRepository implements ReadingRepository {
 
   @override
   Future<ReaderUser> signIn(String email, String password) async {
-    await _auth.signInWithEmailAndPassword(email: email, password: password);
     try {
-      return (await currentUser())!;
-    } catch (_) {
-      await _auth.signOut();
-      rethrow;
+      await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      try {
+        return (await currentUser())!;
+      } catch (_) {
+        await _auth.signOut();
+        rethrow;
+      }
+    } on FirebaseAuthException catch (e) {
+      throw AuthenticationFailure(e.code);
+    } on FirebaseException catch (e) {
+      throw AuthenticationFailure(e.code);
+    }
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (e) {
+      // Keep the confirmation neutral, including on older project settings
+      // where the provider may report that an email is not registered.
+      if (e.code == 'user-not-found') return;
+      throw AuthenticationFailure(e.code);
     }
   }
 

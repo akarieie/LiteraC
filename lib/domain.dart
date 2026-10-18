@@ -78,6 +78,7 @@ abstract class ReadingRepository {
   Future<ReaderUser?> currentUser();
   Future<ReaderUser> signIn(String email, String password);
   Future<void> signOut();
+  Future<void> sendPasswordReset(String email);
   Future<List<ReadingMaterial>> materials();
   Future<List<ReadingTask>> tasks();
   Future<List<ReadingResult>> results();

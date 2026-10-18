@@ -1,4 +1,5 @@
 import 'domain.dart';
+import 'auth.dart';
 
 class DemoRepository implements ReadingRepository {
   ReaderUser? _user;
@@ -26,10 +27,23 @@ class DemoRepository implements ReadingRepository {
   Future<ReaderUser?> currentUser() async => _user;
   @override
   Future<ReaderUser> signIn(String email, String password) async {
-    _user = email == 'teacher'
+    final address = email.trim().toLowerCase();
+    if (password != DemoAccounts.password ||
+        ![
+          DemoAccounts.studentEmail,
+          DemoAccounts.teacherEmail,
+        ].contains(address)) {
+      throw const AuthenticationFailure('invalid-credential');
+    }
+    _user = address == DemoAccounts.teacherEmail
         ? const ReaderUser('teacher-demo', 'Teacher', UserRole.teacher)
         : const ReaderUser('student-demo', 'Alex', UserRole.student);
     return _user!;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    throw const AuthenticationFailure('demo-mode');
   }
 
   @override

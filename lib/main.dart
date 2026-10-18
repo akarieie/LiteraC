@@ -3,7 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'demo_repository.dart';
 import 'firebase_repository.dart';
 import 'domain.dart';
-import 'screens.dart';
+import 'login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

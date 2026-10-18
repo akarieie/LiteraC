@@ -50,3 +50,10 @@ Only SDK caching is present. Do not rely on offline grading or background sync. 
 - https://firebase.google.com/docs/functions/callable
 - https://firebase.google.com/docs/firestore/security/overview
 - https://firebase.google.com/docs/projects/api-keys
+
+
+## Login and password reset
+
+The login form is available in both modes. Connected builds accept only school-provisioned Firebase email/password accounts. A valid school profile determines the workspace; no client role picker grants teacher permissions. Startup waits for the Auth SDK's initial session state and verifies the school profile before routing.
+
+Forgot password requests `sendPasswordResetEmail` and shows a neutral confirmation. Configure your Firebase Authentication email templates, authorized domains, and email/password provider before testing delivery. Reset emails and real credential verification have not been exercised against your project. The app does not create student or teacher accounts.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reading_practice/demo_repository.dart';
 import 'package:reading_practice/domain.dart';
+import 'package:reading_practice/auth.dart';
 import 'package:reading_practice/main.dart';
 
 void main() {
@@ -9,7 +10,7 @@ void main() {
     'quiz grades skills, blocks incomplete answers and duplicate attempts',
     () async {
       final repo = DemoRepository();
-      await repo.signIn('student', '');
+      await repo.signIn(DemoAccounts.studentEmail, DemoAccounts.password);
       final task = (await repo.tasks()).first;
       await expectLater(repo.submit(task, [1], 'bad'), throwsStateError);
       final result = await repo.submit(task, [1, 0, 0, 1, 2], 'first');
@@ -25,10 +26,13 @@ void main() {
   );
   test('teacher sees student result after switching roles', () async {
     final repo = DemoRepository();
-    await repo.signIn('student', '');
+    await repo.signIn(DemoAccounts.studentEmail, DemoAccounts.password);
     await repo.submit((await repo.tasks()).first, [1, 0, 0, 1, 2], 'first');
     await repo.signOut();
-    final teacher = await repo.signIn('teacher', '');
+    final teacher = await repo.signIn(
+      DemoAccounts.teacherEmail,
+      DemoAccounts.password,
+    );
     expect(teacher.role, UserRole.teacher);
     expect((await repo.results()).single.correct, 5);
   });
@@ -36,7 +40,7 @@ void main() {
     'teacher publishes Grade 10 content and assigns it to an enrolled class',
     () async {
       final repo = DemoRepository();
-      await repo.signIn('teacher', '');
+      await repo.signIn(DemoAccounts.teacherEmail, DemoAccounts.password);
       await repo.publish(
         title: 'Grade 10 practice',
         passage: 'An original passage.',
@@ -55,7 +59,7 @@ void main() {
       final material = (await repo.materials()).last;
       await repo.assign(material.id, (await repo.classes()).first.id);
       await repo.signOut();
-      await repo.signIn('student', '');
+      await repo.signIn(DemoAccounts.studentEmail, DemoAccounts.password);
       final task = (await repo.tasks()).last;
       expect(task.material.grade, 10);
       final result = await repo.submit(task, [2], 'grade-10-result');
@@ -65,7 +69,12 @@ void main() {
   );
   testWidgets('student can read, answer, and review a passage', (tester) async {
     await tester.pumpWidget(ReadingApp(repository: DemoRepository()));
-    await tester.tap(find.text('Explore as student'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Fill student account'));
+    await tester.tap(find.text('Fill student account'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Sign in'));
+    await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('A garden, a small change'));
     await tester.pumpAndSettle();

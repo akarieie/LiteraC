@@ -1,0 +1,86 @@
+// Run with FLUTTER_ROOT set; generates sample-only UI review images in CI.
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reading_practice/auth.dart';
+import 'package:reading_practice/demo_repository.dart';
+import 'package:reading_practice/main.dart';
+
+void main() {
+  testWidgets('render login, errors, reset, and a compact layout', (
+    tester,
+  ) async {
+    final root = Platform.environment['FLUTTER_ROOT'];
+    if (root == null) {
+      throw StateError('Set FLUTTER_ROOT to render auth previews.');
+    }
+    await tester.runAsync(() async {
+      for (final family in ['Roboto', 'Ahem']) {
+        final loader = FontLoader(family);
+        final bytes = await File(
+          '$root/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+        ).readAsBytes();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+        await loader.load();
+      }
+      final icons = FontLoader('MaterialIcons');
+      final bytes = await File(
+        '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      ).readAsBytes();
+      icons.addFont(Future.value(ByteData.sublistView(bytes)));
+      await icons.load();
+    });
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final boundary = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundary,
+        child: ReadingApp(repository: DemoRepository()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> capture(String name) async {
+      expect(tester.takeException(), isNull);
+      final render =
+          boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final image = await render.toImage(pixelRatio: 1);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        final output = File('build/auth-previews/$name.png');
+        await output.parent.create(recursive: true);
+        await output.writeAsBytes(bytes!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+
+    await capture('login');
+    await tester.enterText(
+      find.byKey(const Key('login-email')),
+      DemoAccounts.studentEmail,
+    );
+    await tester.enterText(
+      find.byKey(const Key('login-password')),
+      'incorrect',
+    );
+    await tester.ensureVisible(find.text('Sign in'));
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await capture('login-error');
+    await tester.ensureVisible(find.text('Forgot password?'));
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    await capture('password-reset');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(320, 640);
+    await tester.pumpAndSettle();
+    await capture('compact-login');
+  });
+}

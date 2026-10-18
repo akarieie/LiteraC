@@ -11,7 +11,7 @@ bash tool/bootstrap.sh
 flutter run --dart-define=DEMO_MODE=true
 ```
 
-Choose **Explore as student**, open the assigned garden passage, answer its five questions, and review explanations. Sign out, choose **Explore as teacher**, and open **Students** to see the result. The same in-memory repository survives role switching. Restarting the app clears sample data. Sample passage and questions are original demonstration content, not a validated assessment.
+The login form works with explicit sample credentials. Choose **Fill student account**, then **Sign in**. Open the assigned garden passage, answer its five questions, and review explanations. Sign out, choose **Fill teacher account**, then **Sign in**, and open **Students** to see the result. The same in-memory repository survives role switching. Restarting the app clears sample data. Sample passage and questions are original demonstration content, not a validated assessment.
 
 The first milestone uses **one Android app with two account roles**. Separate store apps or role-specific application IDs are not yet implemented. In Firebase mode, role comes from the school-provisioned user document; users cannot choose or change it in the app.
 
@@ -25,7 +25,7 @@ The first milestone uses **one Android app with two account roles**. Separate st
 
 ## Not yet implemented
 
-Automatic material recommendations (the teacher screen explains the evidence requirement), saved drafts/bookmarks, reliable offline submission queue, password-reset UI, teacher feedback notes, due dates, retakes, charts, and separate student/teacher APKs. Material editor currently uses English and an introductory difficulty label. Teachers can select Grades 7–10, but the sample passage is Grade 7 only. All classroom materials need teacher review.
+Automatic material recommendations (the teacher screen explains the evidence requirement), saved drafts/bookmarks, reliable offline submission queue, teacher feedback notes, due dates, retakes, charts, and separate student/teacher APKs. Material editor currently uses English and an introductory difficulty label. Teachers can select Grades 7–10, but the sample passage is Grade 7 only. All classroom materials need teacher review.
 
 ## Validate
 
@@ -62,3 +62,13 @@ Actual Flutter test renders are in `docs/previews/` (login, student home, readin
 ## Start with CI only
 
 You can push this source to GitHub without installing Flutter locally: the workflow installs Flutter and generates the Android scaffold. On Windows, the git commands can be run in Git Bash. Local `tool/bootstrap.sh` requires Bash and Python 3 as well as Flutter.
+
+
+## Login milestone
+
+- Email/password form with validation, password visibility, keyboard actions, autofill hints, loading, and friendly errors.
+- Student and teacher routing uses the authenticated account role. Existing sessions are checked when the login screen starts; signing out clears the password field.
+- Sample accounts: `student@readingcircle.demo` and `teacher@readingcircle.demo`, both with password `ReadDemo123!`. These are public demo credentials only; they do not sign in to a school Firebase project.
+- Forgot-password screen calls Firebase in connected mode. Demo mode clearly disables email sending. Real authentication, session persistence, and reset-email delivery still require Firebase configuration and device testing.
+
+See [login behavior and test plan](docs/LOGIN.md).
