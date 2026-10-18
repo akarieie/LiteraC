@@ -1,0 +1,80 @@
+name: Signed pilot build
+on:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      FIREBASE_ANDROID_DART_DEFINES_JSON:
+        required: false
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_STORE_PASSWORD:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: npm ci && npm test
+        working-directory: functions
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+        working-directory: rules-test
+      - run: ./rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-reading-circle 'cd rules-test && npm test && cd .. && node --test functions/test/integration.cjs'
+  build:
+    needs: validate
+    environment: pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+      - run: bash tool/bootstrap.sh
+      - name: Configure Firebase and release signing
+        env:
+          FIREBASE_CONFIG: ${{ secrets.FIREBASE_ANDROID_DART_DEFINES_JSON }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: python3 tool/release_config.py
+      - name: Build signed Firebase-connected APK
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=DEMO_MODE=false --dart-define-from-file=pilot-config.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reading-circle-signed-pilot-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Clean signing files
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties pilot-config.json

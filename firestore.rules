@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owns() { return signedIn() && resource.data.teacherId == request.auth.uid; }
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /classes/{id} { allow read: if owns(); allow write: if false; }
+    match /classCodes/{code} { allow read, write: if false; }
+    match /joinRequests/{id} { allow read: if owns(); allow write: if false; }
+    match /materials/{id} { allow read: if owns(); allow write: if false; }
+    match /answerKeys/{id} { allow read: if owns(); allow write: if false; }
+    match /assignments/{id} {
+      allow read: if signedIn() && (resource.data.studentId == request.auth.uid || resource.data.teacherId == request.auth.uid);
+      allow write: if false;
+    }
+    match /attempts/{id} {
+      allow read: if signedIn() && (resource.data.studentId == request.auth.uid || resource.data.teacherId == request.auth.uid);
+      allow write: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

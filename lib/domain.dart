@@ -1,0 +1,104 @@
+enum UserRole { student, teacher }
+
+class ReaderUser {
+  const ReaderUser(this.id, this.name, this.role);
+  final String id;
+  final String name;
+  final UserRole role;
+}
+
+class ReadingQuestion {
+  const ReadingQuestion(this.prompt, this.options, this.skill);
+  final String prompt;
+  final List<String> options;
+  final String skill;
+  Map<String, dynamic> toMap() => {
+    'prompt': prompt,
+    'options': options,
+    'skill': skill,
+  };
+  factory ReadingQuestion.fromMap(Map<String, dynamic> m) => ReadingQuestion(
+    m['prompt'] as String,
+    List<String>.from(m['options'] as List),
+    m['skill'] as String,
+  );
+}
+
+class ReadingMaterial {
+  const ReadingMaterial({
+    required this.id,
+    required this.title,
+    required this.passage,
+    required this.grade,
+    required this.difficulty,
+    required this.questions,
+    this.vocabulary = const {},
+  });
+  final String id, title, passage, difficulty;
+  final int grade;
+  final List<ReadingQuestion> questions;
+  final Map<String, String> vocabulary;
+}
+
+class ReadingTask {
+  const ReadingTask(this.id, this.material, this.studentId);
+  final String id, studentId;
+  final ReadingMaterial material;
+}
+
+class ReadingResult {
+  const ReadingResult({
+    required this.id,
+    required this.assignmentId,
+    required this.studentId,
+    required this.title,
+    required this.correct,
+    required this.total,
+    required this.skills,
+    required this.feedback,
+    required this.attemptNumber,
+    required this.createdAt,
+  });
+  final String id, assignmentId, studentId, title;
+  final int correct, total, attemptNumber;
+  final Map<String, List<int>> skills;
+  final List<String> feedback;
+  final DateTime createdAt;
+  double get percentage => total == 0 ? 0 : correct * 100 / total;
+}
+
+class ClassRoom {
+  const ClassRoom(this.id, this.name, this.code, this.students);
+  final String id, name, code;
+  final List<String> students;
+}
+
+abstract class ReadingRepository {
+  bool get isDemo;
+  Future<ReaderUser?> currentUser();
+  Future<ReaderUser> signIn(String email, String password);
+  Future<void> signOut();
+  Future<List<ReadingMaterial>> materials();
+  Future<List<ReadingTask>> tasks();
+  Future<List<ReadingResult>> results();
+  Future<List<ClassRoom>> classes();
+  Future<void> requestJoin(String code);
+  Future<List<Map<String, String>>> joinRequests();
+  Future<void> approveJoin(String classId, String studentId);
+  Future<void> createClass(String name);
+  Future<void> assign(String materialId, String classId);
+  Future<ReadingResult> submit(
+    ReadingTask task,
+    List<int> answers,
+    String submissionId,
+  );
+  Future<void> publish({
+    required String title,
+    required String passage,
+    required int grade,
+    required String difficulty,
+    required List<ReadingQuestion> questions,
+    required List<int> keys,
+    required List<String> explanations,
+  });
+}
