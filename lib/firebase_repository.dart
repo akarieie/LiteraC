@@ -364,30 +364,45 @@ class FirebaseReadingRepository implements ReadingRepository {
         .limit(100)
         .get();
     for (final doc in pending.docs) {
-      await _db.runTransaction((tx) async {
-        final submission = (await tx.get(doc.reference)).data()!;
-        if (submission['status'] != 'pending') return;
-        final ref = _db.collection('attempts').doc(doc.id);
-        final existing = await tx.get(ref);
-        if (existing.exists) return;
-        final assignment = (await tx.get(
-          _db.collection('assignments').doc(doc.id),
-        )).data()!;
-        final key = (await tx.get(
-          _db.collection('answerKeys').doc(assignment['materialId'] as String),
-        )).data()!;
-        final result = gradeSubmission(
-          assignment,
-          List<int>.from(submission['answers'] as List),
-          key,
-        );
-        tx.set(ref, {
-          ...result,
-          'assignmentId': doc.id,
-          'createdAt': FieldValue.serverTimestamp(),
+      try {
+        await _db.runTransaction((tx) async {
+          final submission = (await tx.get(doc.reference)).data()!;
+          if (submission['status'] != 'pending') return;
+          final ref = _db.collection('attempts').doc(doc.id);
+          final existing = await tx.get(ref);
+          if (existing.exists) return;
+          final assignment = (await tx.get(
+            _db.collection('assignments').doc(doc.id),
+          )).data()!;
+          final key = (await tx.get(
+            _db
+                .collection('answerKeys')
+                .doc(assignment['materialId'] as String),
+          )).data()!;
+          final result = gradeSubmission(
+            assignment,
+            List<int>.from(submission['answers'] as List),
+            key,
+          );
+          tx.set(ref, {
+            ...result,
+            'assignmentId': doc.id,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          tx.update(doc.reference, {'status': 'graded'});
         });
-        tx.update(doc.reference, {'status': 'graded'});
-      });
+      } on FirebaseException catch (e) {
+        if (!['permission-denied', 'aborted'].contains(e.code)) rethrow;
+        // Another teacher session may have committed the immutable result.
+        final saved = await _db
+            .collection('attempts')
+            .doc(doc.id)
+            .get(const GetOptions(source: Source.server));
+        final submission = await doc.reference.get(
+          const GetOptions(source: Source.server),
+        );
+        if (!saved.exists || submission.data()?['status'] != 'graded') rethrow;
+      }
     }
   }
 

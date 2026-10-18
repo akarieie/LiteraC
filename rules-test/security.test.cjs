@@ -26,7 +26,7 @@ before(async()=>{
 });
 after(async()=>{await env?.cleanup();});
 async function room() {
-  const id='room'+(++seq),code='CLASS'+String.fromCharCode(65+seq)+'AA';
+  const id='room'+(++seq),code='CLASS'+'ABCDEFGHJKLMNPQRSTUVWXYZ'[seq]+'AA';
   const b=writeBatch(db('teacher'));
   b.set(doc(db('teacher'),'classes',id),{teacherId:'teacher',name:'Grade 7',code,students:[],studentNames:{}});
   b.set(doc(db('teacher'),'classCodes',code),{teacherId:'teacher',classId:id});
@@ -157,13 +157,18 @@ test('ten-answer submissions and duplicate-safe grading transaction',async()=>{
   await assertSucceeds(setDoc(doc(db('student'),'submissions',id),{...submission(id),answers:Array(10).fill(0)}));
   const teacher=db('teacher');
   async function grade() {
-    await runTransaction(teacher,async tx=>{
+    try { await runTransaction(teacher,async tx=>{
       const pending=await tx.get(doc(teacher,'submissions',id));
       const prior=await tx.get(doc(teacher,'attempts',id));
       if(prior.exists()||pending.data().status!=='pending')return;
       tx.set(doc(teacher,'attempts',id),{...result(id,mid),total:10,correct:10,skills:{'Supporting details':[10,10]},feedback:Array(10).fill('Correct')});
       tx.update(doc(teacher,'submissions',id),{status:'graded'});
-    });
+    }); } catch(error) {
+      // A concurrent immutable create can be denied before an SDK retries it.
+      const prior=await getDoc(doc(teacher,'attempts',id));
+      const pending=await getDoc(doc(teacher,'submissions',id));
+      if(!prior.exists() || pending.data().status!=='graded') throw error;
+    }
   }
   await Promise.all([grade(),grade()]);
   assert.equal((await getDoc(doc(teacher,'attempts',id))).data().correct,10);
