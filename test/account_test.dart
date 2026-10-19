@@ -42,6 +42,16 @@ Future<void> signedIn(WidgetTester tester, AccountRepository repo) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> reveal(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(
+    target,
+    160,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
     'workspace has no back arrow; system Back returns to Home without signing out',
@@ -111,7 +121,8 @@ void main() {
         find.byKey(const Key('account-name')),
         '  New name  ',
       );
-      await tester.ensureVisible(find.text('Save changes'));
+      await reveal(tester, find.text('Save changes'));
+      await reveal(tester, find.text('Save changes'));
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
       expect(find.text('Your profile has been updated.'), findsOneWidget);
@@ -130,10 +141,12 @@ void main() {
       await tester.tap(find.byTooltip('Account'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('account-name')), '  ');
+      await reveal(tester, find.text('Save changes'));
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
       expect(find.text('Enter your name.'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('account-name')), 'New name');
+      await reveal(tester, find.text('Save changes'));
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
       expect(
@@ -152,7 +165,7 @@ void main() {
       await signedIn(tester, repo);
       await tester.tap(find.byTooltip('Account'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Reset password'));
+      await reveal(tester, find.text('Reset password'));
       await tester.tap(find.text('Reset password'));
       await tester.pumpAndSettle();
       expect(repo.resetCalls, 0);
@@ -174,7 +187,7 @@ void main() {
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
     final logout = find.widgetWithText(OutlinedButton, 'Log out');
-    await tester.ensureVisible(logout);
+    await reveal(tester, logout);
     await tester.tap(logout);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Log out'));

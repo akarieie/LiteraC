@@ -539,7 +539,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return [
         heading(
           'Reading materials',
-          'Preview a passage, then assign it to a class or an enrolled student. Sample grade tags are not validated assessment levels.',
+          'Build your library. Preview and assign reading to your class.',
         ),
         FilledButton.icon(
           onPressed: () async {

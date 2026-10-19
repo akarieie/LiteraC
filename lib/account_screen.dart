@@ -43,12 +43,15 @@ class _AccountScreenState extends State<AccountScreen> {
   late ReaderUser _user = widget.user;
   late final _name = TextEditingController(text: _user.name);
   bool _busy = false;
-  String? _notice;
-  bool _failed = false;
   @override
   void dispose() {
     _name.dispose();
     super.dispose();
+  }
+
+  void _notify(String text) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _save() async {
@@ -56,10 +59,7 @@ class _AccountScreenState extends State<AccountScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
-    setState(() {
-      _busy = true;
-      _notice = null;
-    });
+    setState(() => _busy = true);
     try {
       final user = await widget.repository.updateDisplayName(_name.text.trim());
       if (!mounted) {
@@ -68,17 +68,14 @@ class _AccountScreenState extends State<AccountScreen> {
       setState(() {
         _user = user;
         _name.text = user.name;
-        _notice = 'Your profile has been updated.';
-        _failed = false;
       });
       widget.onProfileChanged(user);
+      _notify('Your profile has been updated.');
     } catch (_) {
       if (mounted) {
-        setState(() {
-          _notice =
-              'Could not save your profile. Check your connection and try again.';
-          _failed = true;
-        });
+        _notify(
+          'Could not save your profile. Check your connection and try again.',
+        );
       }
     } finally {
       if (mounted) {
@@ -111,25 +108,17 @@ class _AccountScreenState extends State<AccountScreen> {
     if (confirmed != true || !mounted) {
       return;
     }
-    setState(() {
-      _busy = true;
-      _notice = null;
-    });
+    setState(() => _busy = true);
     try {
       await widget.repository.sendPasswordReset(_user.email);
       if (mounted) {
-        setState(() {
-          _notice =
-              'If this account can receive reset emails, instructions will arrive shortly. Check your spam folder too.';
-          _failed = false;
-        });
+        _notify(
+          'If this account can receive reset emails, instructions will arrive shortly. Check your spam folder too.',
+        );
       }
     } catch (_) {
       if (mounted) {
-        setState(() {
-          _notice = 'Could not request a reset. Please try again.';
-          _failed = true;
-        });
+        _notify('Could not request a reset. Please try again.');
       }
     } finally {
       if (mounted) {
@@ -261,21 +250,6 @@ class _AccountScreenState extends State<AccountScreen> {
               ],
             ),
           ),
-          if (_notice != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  _notice!,
-                  style: TextStyle(
-                    color: _failed
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
-            ),
           const SizedBox(height: 28),
           OutlinedButton.icon(
             onPressed: _busy
