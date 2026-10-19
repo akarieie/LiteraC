@@ -26,3 +26,10 @@ s=s.replace('    buildTypes {','''    signingConfigs {
     buildTypes {''',1)
 s=s.replace('signingConfig = signingConfigs.getByName("debug")', '''signingConfig = if (releasePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")''')
 p.write_text(s)
+
+# Install the supplied LiteraC launcher artwork in every Android density.
+import shutil
+for icon in Path('assets/branding/android').glob('mipmap-*/ic_launcher.png'):
+    destination = Path('android/app/src/main/res') / icon.parent.name / icon.name
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(icon, destination)

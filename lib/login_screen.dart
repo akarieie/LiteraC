@@ -200,13 +200,11 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Icon(Icons.auto_stories_rounded, size: 30),
+                    Image.asset(
+                      'assets/branding/logo.png',
+                      width: 54,
+                      height: 54,
+                      semanticLabel: 'LiteraC logo',
                     ),
                     const SizedBox(width: 12),
                     Expanded(
