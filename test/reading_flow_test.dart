@@ -76,6 +76,8 @@ void main() {
     await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Explore reading'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('A garden, a small change'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Check my understanding'), 400);

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reading_practice/auth.dart';
 import 'package:reading_practice/screens.dart';
+import 'package:reading_practice/design.dart';
 import '../test/core_fixture.dart';
 
 void main() {
@@ -60,16 +61,7 @@ void main() {
         key: boundary,
         child: MaterialApp(
           key: const ValueKey('teacher'),
-          theme: ThemeData(
-            useMaterial3: true,
-            scaffoldBackgroundColor: const Color(0xFFF7F8F4),
-            inputDecorationTheme: const InputDecorationTheme(
-              border: OutlineInputBorder(),
-            ),
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF205B52),
-            ),
-          ),
+          theme: readingTheme(),
           home: HomeScreen(repository: repo, user: teacher),
         ),
       ),
@@ -89,6 +81,7 @@ void main() {
       });
     }
 
+    await capture('teacher-overview');
     await tester.tap(find.text('Materials'));
     await tester.pumpAndSettle();
     await capture('teacher-materials');
@@ -117,20 +110,27 @@ void main() {
         key: boundary,
         child: MaterialApp(
           key: const ValueKey('student'),
-          theme: ThemeData(
-            useMaterial3: true,
-            scaffoldBackgroundColor: const Color(0xFFF7F8F4),
-            inputDecorationTheme: const InputDecorationTheme(
-              border: OutlineInputBorder(),
-            ),
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF205B52),
-            ),
-          ),
+          theme: readingTheme(),
           home: HomeScreen(repository: repo, user: student),
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await capture('student-home');
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await capture('account');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Log out'));
+    await tester.pumpAndSettle();
+    await capture('logout-confirmation');
+    await tester.tap(find.text('Stay signed in'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(320, 640);
+    await tester.pumpAndSettle();
+    await capture('compact-student-home');
+    tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reading'));
     await tester.pumpAndSettle();

@@ -4,6 +4,7 @@ import 'demo_repository.dart';
 import 'firebase_repository.dart';
 import 'domain.dart';
 import 'login_screen.dart';
+import 'design.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,14 +51,7 @@ class ReadingApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Reading Circle',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF205B52)),
-      scaffoldBackgroundColor: const Color(0xFFF7F8F4),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-      ),
-    ),
+    theme: readingTheme(),
     home: LoginScreen(repository: repository),
   );
 }

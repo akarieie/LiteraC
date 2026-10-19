@@ -14,7 +14,9 @@ class FirebaseReadingRepository implements ReadingRepository {
   @override
   Future<ReaderUser?> currentUser() async {
     final authUser = await _auth.authStateChanges().first;
-    if (authUser == null) return null;
+    if (authUser == null) {
+      return null;
+    }
     final doc = await _db.collection('users').doc(authUser.uid).get();
     final m = doc.data();
     if (m == null ||
@@ -26,6 +28,7 @@ class FirebaseReadingRepository implements ReadingRepository {
       authUser.uid,
       m['displayName'] as String,
       m['role'] == 'teacher' ? UserRole.teacher : UserRole.student,
+      email: authUser.email ?? '',
     );
   }
 
@@ -40,7 +43,9 @@ class FirebaseReadingRepository implements ReadingRepository {
         return (await currentUser())!;
       } on AuthenticationFailure catch (e) {
         // Keep the authenticated session solely to finish a missing profile.
-        if (e.code != 'account-not-provisioned') await _auth.signOut();
+        if (e.code != 'account-not-provisioned') {
+          await _auth.signOut();
+        }
         rethrow;
       } catch (_) {
         await _auth.signOut();
@@ -106,13 +111,34 @@ class FirebaseReadingRepository implements ReadingRepository {
   }
 
   @override
+  Future<ReaderUser> updateDisplayName(String name) async {
+    if (validateDisplayName(name) != null) {
+      throw const AuthenticationFailure('invalid-registration');
+    }
+    final account = _auth.currentUser;
+    if (account == null) {
+      throw const AuthenticationFailure('invalid-credential');
+    }
+    try {
+      await _db.collection('users').doc(account.uid).update({
+        'displayName': name.trim(),
+      });
+      return (await currentUser())!;
+    } on FirebaseException catch (e) {
+      throw AuthenticationFailure(e.code);
+    }
+  }
+
+  @override
   Future<void> sendPasswordReset(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
     } on FirebaseAuthException catch (e) {
       // Keep the confirmation neutral, including on older project settings
       // where the provider may report that an email is not registered.
-      if (e.code == 'user-not-found') return;
+      if (e.code == 'user-not-found') {
+        return;
+      }
       throw AuthenticationFailure(e.code);
     }
   }
@@ -205,7 +231,9 @@ class FirebaseReadingRepository implements ReadingRepository {
 
   @override
   Future<List<ReadingResult>> results() async {
-    if (_user!.role == UserRole.teacher) await _gradePending();
+    if (_user!.role == UserRole.teacher) {
+      await _gradePending();
+    }
     final field = _user!.role == UserRole.teacher ? 'teacherId' : 'studentId';
     final docs = await _db
         .collection('attempts')
@@ -241,12 +269,16 @@ class FirebaseReadingRepository implements ReadingRepository {
         .collection('classCodes')
         .doc(code.trim().toUpperCase())
         .get();
-    if (!roomCode.exists) throw StateError('Class code not found.');
+    if (!roomCode.exists) {
+      throw StateError('Class code not found.');
+    }
     final c = roomCode.data()!;
     final classId = c['classId'] as String;
     final ref = _db.collection('joinRequests').doc('${classId}_${_user!.id}');
     await _db.runTransaction((tx) async {
-      if ((await tx.get(ref)).exists) return;
+      if ((await tx.get(ref)).exists) {
+        return;
+      }
       tx.set(ref, {
         'classId': classId,
         'studentId': _user!.id,
@@ -280,7 +312,9 @@ class FirebaseReadingRepository implements ReadingRepository {
     await _db.runTransaction((tx) async {
       final c = (await tx.get(room)).data()!;
       final j = (await tx.get(request)).data();
-      if (j == null) throw StateError('This request is no longer waiting.');
+      if (j == null) {
+        throw StateError('This request is no longer waiting.');
+      }
       final students = List<String>.from(c['students'] as List);
       if (students.length >= 100) {
         throw StateError('Class limit is 100 students.');
@@ -313,7 +347,9 @@ class FirebaseReadingRepository implements ReadingRepository {
       final room = _db.collection('classes').doc();
       final codeRef = _db.collection('classCodes').doc(code);
       final created = await _db.runTransaction((tx) async {
-        if ((await tx.get(codeRef)).exists) return false;
+        if ((await tx.get(codeRef)).exists) {
+          return false;
+        }
         tx.set(room, {
           'teacherId': _user!.id,
           'name': name,
@@ -324,7 +360,9 @@ class FirebaseReadingRepository implements ReadingRepository {
         tx.set(codeRef, {'teacherId': _user!.id, 'classId': room.id});
         return true;
       });
-      if (created) return;
+      if (created) {
+        return;
+      }
     }
     throw StateError('Could not create a class code. Try again.');
   }
@@ -367,7 +405,9 @@ class FirebaseReadingRepository implements ReadingRepository {
         throw StateError('The selected students already have this passage.');
       }
       for (var i = 0; i < refs.length; i++) {
-        if (existing[i]) continue;
+        if (existing[i]) {
+          continue;
+        }
         tx.set(refs[i], {
           'teacherId': _user!.id,
           'studentId': targets[i],
@@ -388,7 +428,9 @@ class FirebaseReadingRepository implements ReadingRepository {
   ) async {
     final attempt = _db.collection('attempts').doc(task.id);
     final previous = await attempt.get();
-    if (previous.exists) return _result(previous.id, previous.data()!);
+    if (previous.exists) {
+      return _result(previous.id, previous.data()!);
+    }
     final assignment = (await _db.collection('assignments').doc(task.id).get())
         .data()!;
     if (answers.length != task.material.questions.length ||
@@ -397,7 +439,9 @@ class FirebaseReadingRepository implements ReadingRepository {
     }
     final ref = _db.collection('submissions').doc(task.id);
     await _db.runTransaction((tx) async {
-      if ((await tx.get(ref)).exists) return;
+      if ((await tx.get(ref)).exists) {
+        return;
+      }
       tx.set(ref, {
         'assignmentId': task.id,
         'studentId': _user!.id,
@@ -423,10 +467,14 @@ class FirebaseReadingRepository implements ReadingRepository {
       try {
         await _db.runTransaction((tx) async {
           final submission = (await tx.get(doc.reference)).data()!;
-          if (submission['status'] != 'pending') return;
+          if (submission['status'] != 'pending') {
+            return;
+          }
           final ref = _db.collection('attempts').doc(doc.id);
           final existing = await tx.get(ref);
-          if (existing.exists) return;
+          if (existing.exists) {
+            return;
+          }
           final assignment = (await tx.get(
             _db.collection('assignments').doc(doc.id),
           )).data()!;

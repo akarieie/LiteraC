@@ -13,7 +13,7 @@ flutter run --dart-define=DEMO_MODE=true
 
 The login form works with explicit sample credentials. Choose **Fill student account**, then **Sign in**. Open the assigned garden passage, answer its five questions, and review explanations. Sign out, choose **Fill teacher account**, then **Sign in**, and open **Students** to see the result. The same in-memory repository survives role switching. Restarting the app clears sample data. Sample passage and questions are original demonstration content, not a validated assessment.
 
-The first milestone uses **one Android app with two account roles**. Separate store apps or role-specific application IDs are not yet implemented. In Firebase mode, users can register as Student or Teacher. Their initial role is stored in their own immutable user profile; it cannot be changed in the app. Teachers only manage their own classes.
+The first milestone uses **one Android app with two account roles**. Separate store apps or role-specific application IDs are not yet implemented. In Firebase mode, users can register as Student or Teacher. Their initial role is stored in their own user profile with an immutable role; it cannot be changed in the app. Teachers only manage their own classes.
 
 ## Included
 
@@ -89,3 +89,7 @@ Use CI artifact **reading-circle-spark-apk** for `reading-1eb24`. The app config
 ## Self-registration
 
 Connected users can choose **Create an account** on the login screen. Enter a name, email, password and confirmation, then choose Student or Teacher. Profile setup resumes after an interrupted signup; existing profiles/roles cannot be overwritten. Demo mode shows the form but disables real account creation. Deploy the signup rules before installing the updated APK; see [Firebase setup](docs/FIREBASE.md).
+
+## Account and dashboard update
+
+The workspace has a shared visual theme, an Account screen with name editing/email/password-reset controls, and confirmed Log out actions. Dashboard Back navigation never signs out. Deploy the updated rules to enable profile name editing. See [account behavior and device checks](docs/ACCOUNT.md).
