@@ -78,4 +78,8 @@ Review/merge the signup PR and pull its code before deploying. On Windows Comman
 rules-test\node_modules\.bin\firebase.cmd deploy --project reading-1eb24 --only firestore:rules
 ```
 
-Install the new `reading-circle-spark-apk` afterward. Old rules block profile creation; the new APK alone does not deploy rules. Existing role documents remain immutable. No new indexes, paid service, verification email flow, teacher approval queue, or Cloud Functions are added by signup. Firebase's configured password policy may be stricter than the form's eight-character minimum. Test a fresh teacher and student signup, sign-out/sign-in, duplicate email, and interrupted profile setup on real devices.
+Install the new `reading-circle-spark-apk` afterward. Old rules block profile creation; the new APK alone does not deploy rules. Existing role fields remain immutable; account owners may edit their display name. No new indexes, paid service, verification email flow, teacher approval queue, or Cloud Functions are added by signup. Firebase's configured password policy may be stricter than the form's eight-character minimum. Test a fresh teacher and student signup, sign-out/sign-in, duplicate email, and interrupted profile setup on real devices.
+
+## Account settings rules update
+
+The Account screen permits editing only the signed-in user’s display name. Deploy the latest rules before using this feature. Roles, other accounts and extra fields remain protected. Historical class rosters keep the names saved at enrollment. See [account and logout setup](ACCOUNT.md).

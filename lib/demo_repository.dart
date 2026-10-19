@@ -3,6 +3,10 @@ import 'auth.dart';
 
 class DemoRepository implements ReadingRepository {
   ReaderUser? _user;
+  final _names = <String, String>{
+    'teacher-demo': 'Teacher',
+    'student-demo': 'Alex',
+  };
   final _classes = <ClassRoom>[];
   final _tasks = <ReadingTask>[];
   final _results = <ReadingResult>[];
@@ -48,8 +52,18 @@ class DemoRepository implements ReadingRepository {
       throw const AuthenticationFailure('invalid-credential');
     }
     _user = address == DemoAccounts.teacherEmail
-        ? const ReaderUser('teacher-demo', 'Teacher', UserRole.teacher)
-        : const ReaderUser('student-demo', 'Alex', UserRole.student);
+        ? ReaderUser(
+            'teacher-demo',
+            _names['teacher-demo']!,
+            UserRole.teacher,
+            email: DemoAccounts.teacherEmail,
+          )
+        : ReaderUser(
+            'student-demo',
+            _names['student-demo']!,
+            UserRole.student,
+            email: DemoAccounts.studentEmail,
+          );
     return _user!;
   }
 
@@ -66,6 +80,23 @@ class DemoRepository implements ReadingRepository {
   @override
   Future<ReaderUser> completeProfile(String name, UserRole role) async {
     throw const AuthenticationFailure('registration-demo');
+  }
+
+  @override
+  Future<ReaderUser> updateDisplayName(String name) async {
+    if (validateDisplayName(name) != null) {
+      throw const AuthenticationFailure('invalid-registration');
+    }
+    if (_user == null) {
+      throw const AuthenticationFailure('invalid-credential');
+    }
+    _names[_user!.id] = name.trim();
+    return _user = ReaderUser(
+      _user!.id,
+      name.trim(),
+      _user!.role,
+      email: _user!.email,
+    );
   }
 
   @override

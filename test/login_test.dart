@@ -116,7 +116,9 @@ void main() {
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
       expect(find.text('Teacher workspace'), findsOneWidget);
-      await tester.tap(find.byTooltip('Sign out'));
+      await tester.tap(find.byTooltip('Log out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
       await tester.pumpAndSettle();
       expect(
         tester
@@ -191,7 +193,9 @@ void main() {
     await repo.signIn(DemoAccounts.studentEmail, DemoAccounts.password);
     await openLogin(tester, repo);
     expect(find.text('Hello, Alex.'), findsOneWidget);
-    await tester.tap(find.byTooltip('Sign out'));
+    await tester.tap(find.byTooltip('Log out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
     await tester.pumpAndSettle();
     expect(await repo.currentUser(), isNull);
   });

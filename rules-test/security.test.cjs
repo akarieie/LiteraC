@@ -220,3 +220,14 @@ test('a self-registered teacher can create an own class but cannot read existing
   await assertFails(getDoc(doc(d,'classes','room1')));
   await assertFails(getDoc(doc(d,'answerKeys','material2')));
 });
+test('profile management changes only own display name; roles and other accounts remain protected',async()=>{
+  const student=db('student'),teacher=db('teacher');
+  await assertSucceeds(updateDoc(doc(student,'users','student'),{displayName:'Updated student'}));
+  await assertFails(updateDoc(doc(student,'users','student'),{role:'teacher'}));
+  await assertFails(updateDoc(doc(student,'users','student'),{displayName:'Changed',role:'teacher'}));
+  await assertFails(updateDoc(doc(student,'users','student'),{displayName:''}));
+  await assertFails(updateDoc(doc(student,'users','student'),{displayName:'x'.repeat(81)}));
+  await assertFails(updateDoc(doc(student,'users','student'),{email:'injected@example.com'}));
+  await assertFails(updateDoc(doc(teacher,'users','student'),{displayName:'Other account'}));
+  await assertFails(deleteDoc(doc(student,'users','student')));
+});

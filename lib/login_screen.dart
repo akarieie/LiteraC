@@ -83,7 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
         builder: (_) => HomeScreen(repository: widget.repository, user: user),
       ),
     );
-    await widget.repository.signOut();
+    // Home signs out explicitly; ordinary Back navigation never signs out.
     if (mounted) {
       setState(() {
         _password.clear();

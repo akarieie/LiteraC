@@ -41,8 +41,12 @@ Real Firebase authentication, provider-side session persistence, autofill on a p
 
 Create an account opens a name/email/password/confirmation form and Student/Teacher selection. Names must be nonblank and up to 80 characters; passwords must be at least eight characters and match confirmation. Firebase may enforce a stricter configured password policy. Loading prevents duplicate submits and back navigation during a request. Demo mode disables creation.
 
-Firebase creates the Auth user first, then a transaction creates `users/<UID>` only if absent. Rules allow exactly `displayName` and either `student` or `teacher` for the authenticated user's own new profile. Updates, deletion, other-user writes, administrator roles and listing profiles remain denied. Teacher signup is open, not a school-identity verification process; ownership checks still restrict each teacher to their own records.
+Firebase creates the Auth user first, then a transaction creates `users/<UID>` only if absent. Rules allow exactly `displayName` and either `student` or `teacher` for the authenticated user's own new profile. Only own display-name updates are allowed; role changes, deletion, other-user writes, administrator roles and listing profiles remain denied. Teacher signup is open, not a school-identity verification process; ownership checks still restrict each teacher to their own records.
 
 If the Auth account is created but its profile is missing, retry the form's Finish setup action. Sign-in and session restoration also detect this state and open profile completion; canceling signs out. Existing role profiles are reused, never replaced. No email verification or teacher-approval gate is introduced.
 
 Automated signup tests cover both role routes, field validation, duplicate email, interrupted-profile recovery/restart/sign-in, cancel/sign-out, pending submit protection and demo restrictions. Emulator tests exercise self-profile creation and immutable roles plus new-teacher ownership. Live Auth account creation still needs a physical-device check after deploying the updated rules.
+
+## Explicit logout
+
+Closing a child route no longer signs out. Dashboard system Back is guarded; only the confirmed Log out action signs out and returns to login. The header opens My account for display-name editing and password-reset email requests. See [account behavior](ACCOUNT.md).

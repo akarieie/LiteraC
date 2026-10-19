@@ -1,9 +1,10 @@
 enum UserRole { student, teacher }
 
 class ReaderUser {
-  const ReaderUser(this.id, this.name, this.role);
+  const ReaderUser(this.id, this.name, this.role, {this.email = ''});
   final String id;
   final String name;
+  final String email;
   final UserRole role;
 }
 
@@ -109,6 +110,7 @@ abstract class ReadingRepository {
     UserRole role,
   );
   Future<ReaderUser> completeProfile(String name, UserRole role);
+  Future<ReaderUser> updateDisplayName(String name);
   Future<void> signOut();
   Future<void> sendPasswordReset(String email);
   Future<List<ReadingMaterial>> materials();
