@@ -21,5 +21,5 @@ export function grade(questions: Question[], keys: number[], answers: unknown) {
     if (ok) correct++;
     counts[q.skill] ??= [0, 0]; counts[q.skill][0] += ok ? 1 : 0; counts[q.skill][1]++;
   });
-  return {correct, total: questions.length, skills: counts};
+  return { correct, total: questions.length, skills: counts };
 }
