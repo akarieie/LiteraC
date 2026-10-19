@@ -57,7 +57,7 @@ Teachers are trusted graders and publishers. A modified teacher client can write
 
 Teacher signs in → creates a class and a passage → shares the code. Student signs in → requests membership. Teacher refreshes → approves → assigns. Student refreshes → reads → submits → sees Awaiting grading. Teacher refreshes → grades and sees progress. Student refreshes → sees result and explanations. Restart both apps and confirm the records persist. Also test password reset delivery.
 
-Only SDK caching is present. Submissions require an online transaction and are confirmed only after it completes. Answers still on the quiz screen are lost if it closes. Retry a failed submission; an accepted prior answer set is preserved. No reliable offline queue or automatic background grading is implemented.
+Only SDK caching is present. Submissions require an online transaction and are confirmed only after it completes. Selected quiz answers can be restored from a confirmed local save on the same device/account. Retry a failed submission; an accepted prior answer set is preserved. No reliable offline queue or automatic background grading is implemented.
 
 ## Legacy backend
 
@@ -83,3 +83,7 @@ Install the new `reading-circle-spark-apk` afterward. Old rules block profile cr
 ## Account settings rules update
 
 The Account screen permits editing only the signed-in user’s display name. Deploy the latest rules before using this feature. Roles, other accounts and extra fields remain protected. Historical class rosters keep the names saved at enrollment. See [account and logout setup](ACCOUNT.md).
+
+## Local recovery update
+
+Reading/quiz/material drafts use app-private local files, not extra Firestore collections. No new rule/index or billing-dependent service is required. Drafts are scoped to project/account and do not synchronize across devices; see [recovery behavior](RECOVERY.md).

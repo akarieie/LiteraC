@@ -1,4 +1,4 @@
-# Mobile-App — Reading Circle 
+# Mobile-App — Reading Circle
 
 Flutter Android starter with student and teacher experiences, sample-data mode, Firebase backend, tests, and GitHub Actions. **This implements the login and core reading workflows, not the complete specification.** Working title: Reading Circle.
 
@@ -25,7 +25,7 @@ The first milestone uses **one Android app with two account roles**. Separate st
 
 ## Not yet implemented
 
-Saved drafts/bookmarks, reliable offline submission queue, teacher feedback messages, retakes, standardized baseline/follow-up assessment, charts, and separate student/teacher APKs remain future work. Materials currently use English and teacher-selected difficulty tags. Sample materials cover Grades 7–10, but their grade tags are illustrative rather than validated assessment levels. All classroom materials need teacher review.
+A reliable offline submission queue, private teacher notes, bookmarks, retakes, standardized baseline/follow-up assessment, richer charts, and separate student/teacher APKs remain future work. Local reading/quiz recovery and saved teacher material drafts are implemented; see docs/RECOVERY.md. Materials currently use English and teacher-selected difficulty tags. Sample materials cover Grades 7–10, but their grade tags are illustrative rather than validated assessment levels. All classroom materials need teacher review.
 
 ## Validate
 
@@ -93,3 +93,7 @@ Connected users can choose **Create an account** on the login screen. Enter a na
 ## Account and dashboard update
 
 The workspace has a shared visual theme, an Account screen with name editing/email/password-reset controls, and confirmed Log out actions. Dashboard Back navigation never signs out. Deploy the updated rules to enable profile name editing. See [account behavior and device checks](docs/ACCOUNT.md).
+
+## Saved local work
+
+Reading position/text size, selected quiz answers with a stable submission ID, and unpublished teacher material drafts can be restored on the same device and account. Demo copies are memory-only. Local saving does not queue a submission or produce a score. See [recovery behavior and device tests](docs/RECOVERY.md).

@@ -1,5 +1,6 @@
 import 'domain.dart';
 import 'auth.dart';
+import 'local_work.dart';
 
 class DemoRepository implements ReadingRepository {
   ReaderUser? _user;
@@ -16,7 +17,9 @@ class DemoRepository implements ReadingRepository {
   final _explanations = <String, List<String>>{};
   final _submissions = <String, ReadingResult>{};
   int _sequence = 0;
-  DemoRepository() {
+  final WorkStore _work;
+  DemoRepository({WorkStore? workStore})
+    : _work = workStore ?? MemoryWorkStore() {
     _classes.add(
       const ClassRoom(
         'class-demo',
@@ -39,6 +42,9 @@ class DemoRepository implements ReadingRepository {
   }
   @override
   bool get isDemo => true;
+  @override
+  WorkSession? get localWork =>
+      _user == null ? null : _work.forAccount('demo:${_user!.id}');
   @override
   Future<ReaderUser?> currentUser() async => _user;
   @override
