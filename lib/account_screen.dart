@@ -6,7 +6,7 @@ Future<bool> confirmLogout(BuildContext context) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Log out of Reading Circle?'),
+        title: const Text('Log out of LiteraC?'),
         content: const Text(
           'Your saved activities will be here when you sign in again.',
         ),

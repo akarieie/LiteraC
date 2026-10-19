@@ -214,7 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Reading Circle',
+                            'LiteraC',
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           Text(
