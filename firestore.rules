@@ -58,7 +58,12 @@ service cloud.firestore {
     }
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
-      allow list, write: if false;
+      // Public student/teacher registration is intentional. A teacher is an
+      // owner of their own classes, not an administrator of other accounts.
+      allow create: if signedIn() && request.auth.uid == uid && request.auth.token.email is string &&
+        request.resource.data.keys().hasOnly(['displayName','role']) &&
+        text(request.resource.data.displayName, 80) && request.resource.data.role in ['student','teacher'];
+      allow list, update, delete: if false;
     }
     match /classes/{id} {
       allow read: if owns();

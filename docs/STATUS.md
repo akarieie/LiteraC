@@ -11,3 +11,7 @@ CI covers formatting, analysis, Flutter behavior/grading/pending-state tests, re
 No live Firebase authentication, database/rules/index deployment, school-account provisioning, cross-device persistence, reset-email delivery, signing, or tester distribution has been performed from this workspace. The project owner must complete the console/CLI steps in FIREBASE.md, then run the two-device checklist.
 
 Separate role APKs, reliable offline queues, saved drafts/bookmarks, teacher messages, retakes, validated reading-level assessments, and background/server grading remain outside this milestone. Existing Functions-era database records are not migrated.
+
+## Signup milestone
+
+The user reports connected login is working after their project setup. This workspace has not independently observed their live console/device. The signup update adds open Student/Teacher registration, immutable self-profiles and recovery for interrupted Auth/Firestore setup. Consult the signup PR/CI for automated validation. Fresh account creation on the real project remains a manual device check. No live rules deployment is performed from this workspace.

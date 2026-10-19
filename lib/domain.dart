@@ -102,6 +102,13 @@ abstract class ReadingRepository {
   bool get isDemo;
   Future<ReaderUser?> currentUser();
   Future<ReaderUser> signIn(String email, String password);
+  Future<ReaderUser> signUp(
+    String name,
+    String email,
+    String password,
+    UserRole role,
+  );
+  Future<ReaderUser> completeProfile(String name, UserRole role);
   Future<void> signOut();
   Future<void> sendPasswordReset(String email);
   Future<List<ReadingMaterial>> materials();

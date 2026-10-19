@@ -54,6 +54,21 @@ class DemoRepository implements ReadingRepository {
   }
 
   @override
+  Future<ReaderUser> signUp(
+    String name,
+    String email,
+    String password,
+    UserRole role,
+  ) async {
+    throw const AuthenticationFailure('registration-demo');
+  }
+
+  @override
+  Future<ReaderUser> completeProfile(String name, UserRole role) async {
+    throw const AuthenticationFailure('registration-demo');
+  }
+
+  @override
   Future<void> sendPasswordReset(String email) async {
     throw const AuthenticationFailure('demo-mode');
   }

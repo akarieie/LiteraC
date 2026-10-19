@@ -81,5 +81,22 @@ void main() {
     tester.view.physicalSize = const Size(320, 640);
     await tester.pumpAndSettle();
     await capture('compact-login');
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Create an account'));
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+    await capture('signup-student');
+    await tester.tap(find.byKey(const Key('signup-role')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Teacher').last);
+    await tester.pumpAndSettle();
+    await capture('signup-teacher');
+    tester.view.physicalSize = const Size(320, 640);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Create account'),
+    );
+    await capture('compact-signup');
   });
 }

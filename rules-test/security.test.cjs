@@ -190,3 +190,33 @@ test('whole-class batch can assign 100 enrolled students; a 101st approval is de
   await assertFails(updateDoc(doc(teacher,'classes',r.id),{
     students:[...students,'student'],studentNames:{...Object.fromEntries(students.map(s=>[s,s])),student:'student'}}));
 });
+test('self-registration creates only an own student or teacher profile, never another account or admin role',async()=>{
+  for(const role of ['student','teacher']) {
+    const uid='new-'+role;
+    const d=env.authenticatedContext(uid,{email:uid+'@example.com'}).firestore();
+    await assertSucceeds(getDoc(doc(d,'users',uid))); // missing profile is readable for a transaction
+    await assertFails(setDoc(doc(d,'users','someone-else'),{displayName:'Wrong owner',role}));
+    await assertFails(setDoc(doc(d,'users',uid),{displayName:'Name',role:'admin'}));
+    await assertFails(setDoc(doc(d,'users',uid),{displayName:'',role}));
+    await assertFails(setDoc(doc(d,'users',uid),{displayName:'x'.repeat(81),role}));
+    await assertFails(setDoc(doc(d,'users',uid),{displayName:'Name',role,approved:true}));
+    await assertSucceeds(setDoc(doc(d,'users',uid),{displayName:'Name',role}));
+    await assertFails(updateDoc(doc(d,'users',uid),{role:role==='student'?'teacher':'student'}));
+    await assertFails(deleteDoc(doc(d,'users',uid)));
+    await assertFails(getDoc(doc(d,'users','teacher')));
+    await assertFails(getDoc(doc(d,'classes','room1')));
+    await assertFails(getDocs(collection(d,'users')));
+  }
+  await assertFails(setDoc(doc(db(null),'users','anonymous'),{displayName:'Name',role:'teacher'}));
+});
+test('a self-registered teacher can create an own class but cannot read existing teacher records',async()=>{
+  const uid='registered-owner',d=env.authenticatedContext(uid,{email:'owner@example.com'}).firestore();
+  await assertSucceeds(setDoc(doc(d,'users',uid),{displayName:'New teacher',role:'teacher'}));
+  const b=writeBatch(d);
+  b.set(doc(d,'classes','registered-room'),{teacherId:uid,name:'Own class',code:'NEWCLASS',students:[],studentNames:{}});
+  b.set(doc(d,'classCodes','NEWCLASS'),{teacherId:uid,classId:'registered-room'});
+  await assertSucceeds(b.commit());
+  await assertSucceeds(getDoc(doc(d,'classes','registered-room')));
+  await assertFails(getDoc(doc(d,'classes','room1')));
+  await assertFails(getDoc(doc(d,'answerKeys','material2')));
+});
