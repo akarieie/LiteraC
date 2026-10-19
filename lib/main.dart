@@ -49,7 +49,7 @@ class ReadingApp extends StatelessWidget {
   final ReadingRepository repository;
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Reading Circle',
+    title: 'LiteraC',
     debugShowCheckedModeBanner: false,
     theme: readingTheme(),
     home: LoginScreen(repository: repository),

@@ -2,7 +2,7 @@ from pathlib import Path
 p=Path('android/app/src/main/AndroidManifest.xml')
 s=p.read_text().replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <application',1)
 s=s.replace('<application', '<application android:allowBackup="false" android:fullBackupContent="false"',1)
-s=s.replace('android:label="reading_practice"','android:label="Reading Circle"')
+s=s.replace('android:label="reading_practice"','android:label="LiteraC"')
 p.write_text(s)
 p=Path('android/app/build.gradle.kts')
 s=p.read_text()
