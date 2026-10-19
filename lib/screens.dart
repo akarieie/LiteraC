@@ -202,17 +202,11 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Row(
           children: [
             if (MediaQuery.sizeOf(context).width >= 360) ...[
-              Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0EEE7),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.auto_stories_rounded,
-                  color: Color(0xFF185C50),
-                  size: 22,
-                ),
+              Image.asset(
+                'assets/branding/logo.png',
+                width: 40,
+                height: 40,
+                semanticLabel: 'LiteraC logo',
               ),
               const SizedBox(width: 10),
             ],
