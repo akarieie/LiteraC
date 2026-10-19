@@ -1093,8 +1093,9 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
           submissionId = draft.submissionId;
           _draftStatus = 'Your saved answers have been restored.';
         }
-        if (_work == null)
+        if (_work == null) {
           _draftStatus = 'Saving is unavailable in this session.';
+        }
         _loadingDraft = false;
       });
     } catch (_) {
@@ -1504,8 +1505,9 @@ class _MaterialEditorState extends State<MaterialEditor>
       _loadingMaterial = true;
       _restoreMaterial();
     }
-    if (_work == null)
+    if (_work == null) {
       _saveStatus = 'Draft saving is unavailable in this session.';
+    }
   }
 
   void _watchQuestion(QuestionDraft q) {
@@ -1829,7 +1831,7 @@ class _MaterialEditorState extends State<MaterialEditor>
                         ? null
                         : () async {
                             _dirty = true;
-                            if (await _persistMaterial() && mounted) {
+                            if (await _persistMaterial() && context.mounted) {
                               message(context, 'Draft saved on this device.');
                             }
                           },
