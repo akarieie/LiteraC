@@ -38,4 +38,4 @@ Recent skill evidence displays correct/answered counts for the current group. Sc
 - Task status is recalculated when the screen refreshes or rebuilds. A completed task is Completed even after its due date.
 - In connected mode, student answers are immutable; the owning teacher grades them on opening/refreshing the workspace. Students refresh afterward for results. Sample mode grades immediately in memory.
 
-Offline drafts, bookmarks, automatic difficulty advancement, teacher messages, and separate role APKs are not included in this milestone.
+Local draft recovery is described in RECOVERY.md. A durable offline submission queue, bookmarks, automatic difficulty advancement, private teacher notes and separate role APKs remain future work.

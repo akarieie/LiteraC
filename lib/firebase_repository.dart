@@ -4,13 +4,21 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'grading.dart';
 import 'domain.dart';
 import 'auth.dart';
+import 'local_work.dart';
 
 class FirebaseReadingRepository implements ReadingRepository {
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
   ReaderUser? _user;
+  final WorkStore _work = FileWorkStore();
   @override
   bool get isDemo => false;
+  @override
+  WorkSession? get localWork => _user == null
+      ? null
+      : _work.forAccount(
+          '${const String.fromEnvironment('FIREBASE_PROJECT_ID')}:${_user!.id}',
+        );
   @override
   Future<ReaderUser?> currentUser() async {
     final authUser = await _auth.authStateChanges().first;

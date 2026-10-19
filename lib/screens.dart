@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'domain.dart';
 import 'practice.dart';
 import 'core_widgets.dart';
 import 'account_screen.dart';
 import 'design.dart';
+import 'local_work.dart';
+import 'work_models.dart';
 
 void message(BuildContext context, Object text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text')));
@@ -39,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<ReadingMaterial> materials = [];
   List<ClassRoom> classes = [];
   List<Map<String, String>> requests = [];
+  Set<String> _startedTasks = {};
   bool get teacher => user.role == UserRole.teacher;
   @override
   void initState() {
@@ -61,10 +65,30 @@ class _HomeScreenState extends State<HomeScreen> {
       final j = teacher
           ? await widget.repository.joinRequests()
           : <Map<String, String>>[];
+      final started = <String>{};
+      if (!teacher) {
+        try {
+          final session = widget.repository.localWork;
+          for (final kind in ['reading', 'quiz']) {
+            for (final work in await session?.list(kind) ?? <SavedWork>[]) {
+              if (t.any(
+                (task) =>
+                    task.id == work.id &&
+                    work.value['signature'] == taskSignature(task),
+              )) {
+                started.add(work.id);
+              }
+            }
+          }
+        } catch (_) {
+          /* Local storage failures must not hide assigned cloud work. */
+        }
+      }
       if (!mounted) {
         return;
       }
       setState(() {
+        _startedTasks = started;
         tasks = t;
         results = r;
         materials = m;
@@ -101,6 +125,13 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (_) => TextPromptDialog(title: title, label: label),
     );
+  }
+
+  String _status(ReadingTask task) {
+    final status = taskStatus(task, results, DateTime.now());
+    return status == 'To do' && _startedTasks.contains(task.id)
+        ? 'In progress'
+        : status;
   }
 
   bool completed(ReadingTask t) =>
@@ -426,15 +457,23 @@ class _HomeScreenState extends State<HomeScreen> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: ['All', 'To do', 'Awaiting grading', 'Overdue', 'Completed']
-              .map(
-                (filter) => ChoiceChip(
-                  label: Text(filter),
-                  selected: taskFilter == filter,
-                  onSelected: (_) => setState(() => taskFilter = filter),
-                ),
-              )
-              .toList(),
+          children:
+              [
+                    'All',
+                    'To do',
+                    'In progress',
+                    'Awaiting grading',
+                    'Overdue',
+                    'Completed',
+                  ]
+                  .map(
+                    (filter) => ChoiceChip(
+                      label: Text(filter),
+                      selected: taskFilter == filter,
+                      onSelected: (_) => setState(() => taskFilter = filter),
+                    ),
+                  )
+                  .toList(),
         ),
         const SizedBox(height: 12),
       ],
@@ -449,9 +488,7 @@ class _HomeScreenState extends State<HomeScreen> {
         tasks
             .where(
               (t) =>
-                  tab != 1 ||
-                  taskFilter == 'All' ||
-                  taskStatus(t, results, DateTime.now()) == taskFilter,
+                  tab != 1 || taskFilter == 'All' || _status(t) == taskFilter,
             )
             .toList()
           ..sort(
@@ -465,7 +502,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ];
     }
     return visible.map((t) {
-      final status = taskStatus(t, results, DateTime.now());
+      final status = _status(t);
       return Card(
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
@@ -490,7 +527,7 @@ class _HomeScreenState extends State<HomeScreen> {
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
-            'Grade ${t.material.grade} • $status${t.dueAt == null ? "" : "\nDue ${calendarDate(t.dueAt!)}"}',
+            'Grade ${t.material.grade} • $status${_startedTasks.contains(t.id) && !completed(t) && !t.submitted ? " • Resume available" : ""}${t.dueAt == null ? "" : "\nDue ${calendarDate(t.dueAt!)}"}',
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {
@@ -555,6 +592,23 @@ class _HomeScreenState extends State<HomeScreen> {
           },
           icon: const Icon(Icons.add),
           label: const Text('Create material'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () async {
+            await Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    MaterialDraftsScreen(repository: widget.repository),
+              ),
+            );
+            if (mounted) {
+              await refresh();
+            }
+          },
+          icon: const Icon(Icons.drafts_outlined),
+          label: const Text('Saved drafts'),
         ),
         const SizedBox(height: 16),
         TextField(
@@ -807,77 +861,195 @@ class ReadingScreen extends StatefulWidget {
   State<ReadingScreen> createState() => _ReadingScreenState();
 }
 
-class _ReadingScreenState extends State<ReadingScreen> {
-  double size = 18;
+class _ReadingScreenState extends State<ReadingScreen>
+    with WidgetsBindingObserver {
+  double size = 18, _position = 0;
+  final _scroll = ScrollController();
+  Timer? _saveTimer;
+  late final WorkSession? _work = widget.repository.localWork;
+  bool _loadingWork = true, _closing = false;
+  String _workStatus = 'Saving your place on this device';
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _restoreReading();
+  }
+
+  Future<void> _restoreReading() async {
+    try {
+      final value = ReadingWork.restore(
+        await _work?.read('reading', widget.task.id),
+        widget.task,
+      );
+      if (!mounted) {
+        return;
+      }
+      if (value != null) {
+        size = value.textSize;
+        _position = value.position;
+      }
+      setState(() {
+        _loadingWork = false;
+        _workStatus = _work == null
+            ? 'Saving is unavailable in this session.'
+            : value == null
+            ? 'Your place will be saved on this device.'
+            : 'Resumed from your saved place.';
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) {
+          return;
+        }
+        _scroll.jumpTo(_position.clamp(0, _scroll.position.maxScrollExtent));
+        _scroll.addListener(_readingChanged);
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loadingWork = false;
+          _workStatus =
+              'Could not restore your saved place. You can still read.';
+        });
+      }
+      _scroll.addListener(_readingChanged);
+    }
+  }
+
+  void _readingChanged() {
+    if (_loadingWork || _closing) {
+      return;
+    }
+    if (_scroll.hasClients) _position = _scroll.offset;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 200), _persistReading);
+  }
+
+  Future<void> _persistReading() async {
+    _saveTimer?.cancel();
+    if (_work == null || _loadingWork) {
+      return;
+    }
+    try {
+      await _work.write(
+        'reading',
+        widget.task.id,
+        ReadingWork(_position, size).toMap(widget.task),
+      );
+      if (mounted && !_closing) {
+        setState(() => _workStatus = 'Reading position saved on this device.');
+      }
+    } catch (_) {
+      if (mounted && !_closing) {
+        setState(
+          () => _workStatus =
+              'Could not save your place. Keep the app open and try again.',
+        );
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _persistReading();
+    }
+  }
+
+  @override
+  void dispose() {
+    _closing = true;
+    _saveTimer?.cancel();
+    _persistReading();
+    WidgetsBinding.instance.removeObserver(this);
+    _scroll.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = widget.task.material;
     return Scaffold(
       appBar: AppBar(title: const Text('Time to read')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(
-            'GRADE ${m.grade} • READING PRACTICE',
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          const SizedBox(height: 12),
-          if (widget.task.dueAt != null)
-            Text(
-              'Due ${calendarDate(widget.task.dueAt!)} • Practice stays available after the due date.',
-            ),
-          Text(m.title, style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Text('Text size'),
-              Expanded(
-                child: Slider(
-                  value: size,
-                  min: 16,
-                  max: 28,
-                  divisions: 6,
-                  label: '${size.round()}',
-                  onChanged: (v) => setState(() => size = v),
+      body: _loadingWork
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              controller: _scroll,
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text(
+                  'GRADE ${m.grade} • READING PRACTICE',
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
-              ),
-            ],
-          ),
-          Text(m.passage, style: TextStyle(fontSize: size, height: 1.7)),
-          const SizedBox(height: 24),
-          if (m.vocabulary.isNotEmpty) ...[
-            Text(
-              'Words to know',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            ...m.vocabulary.entries.map(
-              (e) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(e.key),
-                subtitle: Text(e.value),
-              ),
-            ),
-          ],
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: () async {
-              final done = await Navigator.push<bool>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => QuizScreen(
-                    task: widget.task,
-                    repository: widget.repository,
+                const SizedBox(height: 12),
+                if (widget.task.dueAt != null)
+                  Text(
+                    'Due ${calendarDate(widget.task.dueAt!)} • Practice stays available after the due date.',
                   ),
+                Text(
+                  m.title,
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
-              );
-              if (done == true && context.mounted) {
-                Navigator.pop(context);
-              }
-            },
-            child: const Text('Check my understanding'),
-          ),
-        ],
-      ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text('Text size'),
+                    Expanded(
+                      child: Slider(
+                        value: size,
+                        min: 16,
+                        max: 28,
+                        divisions: 6,
+                        label: '${size.round()}',
+                        onChanged: (v) {
+                          setState(() => size = v);
+                          _readingChanged();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                Text(_workStatus, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 12),
+                Text(m.passage, style: TextStyle(fontSize: size, height: 1.7)),
+                const SizedBox(height: 24),
+                if (m.vocabulary.isNotEmpty) ...[
+                  Text(
+                    'Words to know',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  ...m.vocabulary.entries.map(
+                    (e) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(e.key),
+                      subtitle: Text(e.value),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () async {
+                    await _persistReading();
+                    if (!context.mounted) {
+                      return;
+                    }
+                    final done = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => QuizScreen(
+                          task: widget.task,
+                          repository: widget.repository,
+                        ),
+                      ),
+                    );
+                    if (done == true && context.mounted) {
+                      Navigator.pop(context);
+                    }
+                  },
+                  child: const Text('Check my understanding'),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -890,19 +1062,103 @@ class QuizScreen extends StatefulWidget {
   State<QuizScreen> createState() => _QuizScreenState();
 }
 
-class _QuizScreenState extends State<QuizScreen> {
+class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   late final List<int> answers;
-  late final String submissionId;
-  bool busy = false;
+  late String submissionId;
+  bool busy = false, _loadingDraft = true, _closingDraft = false;
+  late final WorkSession? _work = widget.repository.localWork;
+  String _draftStatus = 'Answers are saved on this device.';
+  int _revision = 0;
   @override
   void initState() {
     super.initState();
     answers = List.filled(widget.task.material.questions.length, -1);
     submissionId = '${widget.task.id}-${DateTime.now().microsecondsSinceEpoch}';
+    WidgetsBinding.instance.addObserver(this);
+    _restoreQuiz();
+  }
+
+  Future<void> _restoreQuiz() async {
+    try {
+      final draft = QuizWork.restore(
+        await _work?.read('quiz', widget.task.id),
+        widget.task,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        if (draft != null) {
+          answers.setAll(0, draft.answers);
+          submissionId = draft.submissionId;
+          _draftStatus = 'Your saved answers have been restored.';
+        }
+        if (_work == null)
+          _draftStatus = 'Saving is unavailable in this session.';
+        _loadingDraft = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loadingDraft = false;
+          _draftStatus =
+              'Could not restore saved answers. Review this quiz before submitting.';
+        });
+      }
+    }
+  }
+
+  Future<void> _persistQuiz() async {
+    if (_work == null || _loadingDraft || _closingDraft) {
+      return;
+    }
+    final revision = _revision;
+    try {
+      await _work.write(
+        'quiz',
+        widget.task.id,
+        QuizWork(List<int>.of(answers), submissionId).toMap(widget.task),
+      );
+      if (mounted && !_closingDraft && revision == _revision) {
+        setState(
+          () =>
+              _draftStatus = 'Answers saved on this device. Not submitted yet.',
+        );
+      }
+    } catch (_) {
+      if (mounted && !_closingDraft) {
+        setState(
+          () => _draftStatus =
+              'Could not save this draft. Keep the quiz open or submit while online.',
+        );
+      }
+    }
+  }
+
+  Future<void> _clearAcceptedDraft() async {
+    _closingDraft = true;
+    try {
+      await _work?.remove('quiz', widget.task.id);
+    } catch (_) {
+      /* Server receipt remains authoritative. */
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _persistQuiz();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> submit() async {
-    if (busy) {
+    if (busy || _loadingDraft) {
       return;
     }
     if (answers.contains(-1)) {
@@ -911,11 +1167,13 @@ class _QuizScreenState extends State<QuizScreen> {
     }
     setState(() => busy = true);
     try {
+      await _persistQuiz();
       final result = await widget.repository.submit(
         widget.task,
         answers,
         submissionId,
       );
+      await _clearAcceptedDraft();
       if (!mounted) {
         return;
       }
@@ -927,6 +1185,7 @@ class _QuizScreenState extends State<QuizScreen> {
         Navigator.pop(context, true);
       }
     } on SubmissionPending {
+      await _clearAcceptedDraft();
       if (!mounted) {
         return;
       }
@@ -968,57 +1227,72 @@ class _QuizScreenState extends State<QuizScreen> {
     canPop: !busy,
     child: Scaffold(
       appBar: AppBar(title: const Text('Check your understanding')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text(
-            'You can return to the passage before submitting. Answers on this screen are not saved if you leave it.',
-          ),
-          ...widget.task.material.questions.indexed.map(
-            (entry) => Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${entry.$1 + 1}. ${entry.$2.prompt}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    ...entry.$2.options.indexed.map(
-                      (o) => Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: answers[entry.$1] == o.$1
-                                ? Theme.of(
-                                    context,
-                                  ).colorScheme.secondaryContainer
-                                : null,
-                            alignment: Alignment.centerLeft,
-                            minimumSize: const Size(double.infinity, 48),
+      body: _loadingDraft
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Text(_draftStatus),
+                const SizedBox(height: 8),
+                const Text(
+                  'You can return to the passage. Submit only when you are ready; grading requires a connection.',
+                ),
+                ...widget.task.material.questions.indexed.map(
+                  (entry) => Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${entry.$1 + 1}. ${entry.$2.prompt}',
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          onPressed: busy
-                              ? null
-                              : () => setState(() => answers[entry.$1] = o.$1),
-                          child: Text(
-                            '${answers[entry.$1] == o.$1 ? "✓ " : ""}${o.$2}',
+                          ...entry.$2.options.indexed.map(
+                            (o) => Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: answers[entry.$1] == o.$1
+                                      ? Theme.of(
+                                          context,
+                                        ).colorScheme.secondaryContainer
+                                      : null,
+                                  alignment: Alignment.centerLeft,
+                                  minimumSize: const Size(double.infinity, 48),
+                                ),
+                                onPressed: busy
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          answers[entry.$1] = o.$1;
+                                          _revision++;
+                                          _draftStatus = _work == null
+                                              ? 'Saving is unavailable in this session.'
+                                              : 'Saving answers…';
+                                        });
+                                        _persistQuiz();
+                                      },
+                                child: Text(
+                                  '${answers[entry.$1] == o.$1 ? "✓ " : ""}${o.$2}',
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: busy ? null : submit,
+                  child: Text(
+                    busy ? 'Confirming submission…' : 'Submit answers',
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: busy ? null : submit,
-            child: Text(busy ? 'Confirming submission…' : 'Submit answers'),
-          ),
-        ],
-      ),
     ),
   );
 }
@@ -1063,14 +1337,143 @@ class ResultScreen extends StatelessWidget {
   );
 }
 
-class MaterialEditor extends StatefulWidget {
-  const MaterialEditor({super.key, required this.repository});
+class MaterialDraftsScreen extends StatefulWidget {
+  const MaterialDraftsScreen({super.key, required this.repository});
   final ReadingRepository repository;
+  @override
+  State<MaterialDraftsScreen> createState() => _MaterialDraftsScreenState();
+}
+
+class _MaterialDraftsScreenState extends State<MaterialDraftsScreen> {
+  late final WorkSession? _work = widget.repository.localWork;
+  List<SavedWork> _drafts = [];
+  bool _loading = true;
+  String? _error;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final drafts = await _work?.list('material') ?? <SavedWork>[];
+      if (mounted) {
+        setState(() {
+          _drafts = drafts;
+          _loading = false;
+          _error = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Could not read saved drafts. Try again.';
+        });
+      }
+    }
+  }
+
+  Future<void> _delete(SavedWork draft) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this draft?'),
+        content: const Text(
+          'This removes only the unpublished copy on this device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep draft'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete draft'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    try {
+      await _work?.remove('material', draft.id);
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        message(context, 'Could not delete this draft. Try again.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Saved drafts')),
+    body: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              const Text(
+                'Unpublished materials saved on this device. Only this account can open them.',
+              ),
+              const SizedBox(height: 16),
+              if (_error != null) ...[
+                Text(_error!),
+                TextButton(onPressed: _load, child: const Text('Try again')),
+              ] else if (_drafts.isEmpty)
+                const Text(
+                  'No drafts yet. Create a material and save your work.',
+                ),
+              ..._drafts.map(
+                (d) => Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.description_outlined),
+                    title: Text(
+                      (d.value['title'] as String? ?? '').trim().isEmpty
+                          ? 'Untitled material'
+                          : d.value['title'] as String,
+                    ),
+                    subtitle: Text(
+                      'Saved ${calendarDate(d.updatedAt)} • Not published',
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Delete draft',
+                      onPressed: () => _delete(d),
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                    onTap: () async {
+                      await Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => MaterialEditor(
+                            repository: widget.repository,
+                            draftId: d.id,
+                          ),
+                        ),
+                      );
+                      await _load();
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+  );
+}
+
+class MaterialEditor extends StatefulWidget {
+  const MaterialEditor({super.key, required this.repository, this.draftId});
+  final ReadingRepository repository;
+  final String? draftId;
   @override
   State<MaterialEditor> createState() => _MaterialEditorState();
 }
 
-class _MaterialEditorState extends State<MaterialEditor> {
+class _MaterialEditorState extends State<MaterialEditor>
+    with WidgetsBindingObserver {
   final form = GlobalKey<FormState>();
   final title = TextEditingController(), passage = TextEditingController();
   final vocabulary = TextEditingController();
@@ -1078,8 +1481,163 @@ class _MaterialEditorState extends State<MaterialEditor> {
   final questions = <QuestionDraft>[QuestionDraft()];
   int grade = 7;
   bool busy = false;
+  late final WorkSession? _work = widget.repository.localWork;
+  late final String _draftId =
+      widget.draftId ?? 'material-${DateTime.now().microsecondsSinceEpoch}';
+  Timer? _draftTimer;
+  bool _loadingMaterial = false,
+      _restoringMaterial = false,
+      _closedMaterial = false,
+      _published = false,
+      _dirty = false;
+  int _draftRevision = 0;
+  String _saveStatus = 'Drafts are saved on this device.';
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    for (final c in [title, passage, vocabulary]) {
+      c.addListener(_scheduleMaterial);
+    }
+    _watchQuestion(questions.first);
+    if (widget.draftId != null) {
+      _loadingMaterial = true;
+      _restoreMaterial();
+    }
+    if (_work == null)
+      _saveStatus = 'Draft saving is unavailable in this session.';
+  }
+
+  void _watchQuestion(QuestionDraft q) {
+    for (final c in [q.prompt, q.explanation, ...q.options]) {
+      c.addListener(_scheduleMaterial);
+    }
+  }
+
+  Map<String, dynamic> _materialData() => {
+    'title': title.text,
+    'passage': passage.text,
+    'vocabulary': vocabulary.text,
+    'grade': grade,
+    'difficulty': difficulty,
+    'questions': questions
+        .map(
+          (q) => {
+            'prompt': q.prompt.text,
+            'options': q.options.map((c) => c.text).toList(),
+            'skill': q.skill,
+            'key': q.key,
+            'explanation': q.explanation.text,
+          },
+        )
+        .toList(),
+  };
+  Future<void> _restoreMaterial() async {
+    try {
+      final data = await _work?.read('material', _draftId);
+      if (data == null) {
+        throw const FormatException('Draft not found');
+      }
+      final restored = restoreMaterialDraft(data);
+      if (!mounted) {
+        return;
+      }
+      _restoringMaterial = true;
+      title.text = data['title'] as String;
+      passage.text = data['passage'] as String;
+      vocabulary.text = data['vocabulary'] as String;
+      grade = data['grade'] as int;
+      difficulty = data['difficulty'] as String;
+      for (final q in questions) {
+        q.dispose();
+      }
+      questions.clear();
+      for (final item in restored) {
+        final q = QuestionDraft();
+        q.prompt.text = item['prompt'] as String;
+        q.explanation.text = item['explanation'] as String;
+        q.skill = item['skill'] as String;
+        q.key = item['key'] as int;
+        for (var i = 0; i < 3; i++) {
+          q.options[i].text = (item['options'] as List)[i] as String;
+        }
+        questions.add(q);
+        _watchQuestion(q);
+      }
+      _restoringMaterial = false;
+      setState(() {
+        _loadingMaterial = false;
+        _saveStatus = 'Saved draft restored. Not published yet.';
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loadingMaterial = false;
+          _saveStatus =
+              'Could not restore this draft. The stored copy has not been changed.';
+        });
+      }
+      // Keep a failed record read-only; never overwrite a corrupt saved copy.
+      _failedRestore = true;
+    }
+  }
+
+  bool _failedRestore = false;
+  void _scheduleMaterial() {
+    if (_restoringMaterial ||
+        _loadingMaterial ||
+        _published ||
+        _closedMaterial) {
+      return;
+    }
+    _dirty = true;
+    _draftRevision++;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 350), _persistMaterial);
+  }
+
+  Future<bool> _persistMaterial() async {
+    _draftTimer?.cancel();
+    if (!_dirty || _published || _loadingMaterial) {
+      return true;
+    }
+    if (_work == null || _failedRestore) {
+      return false;
+    }
+    final revision = _draftRevision;
+    try {
+      await _work.write('material', _draftId, _materialData());
+      if (revision == _draftRevision) _dirty = false;
+      if (mounted && !_closedMaterial) {
+        setState(
+          () => _saveStatus = 'Draft saved on this device. Not published yet.',
+        );
+      }
+      return true;
+    } catch (_) {
+      if (mounted && !_closedMaterial) {
+        setState(
+          () => _saveStatus =
+              'Could not save this draft. Keep the editor open and retry.',
+        );
+      }
+      return false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _persistMaterial();
+    }
+  }
+
   @override
   void dispose() {
+    _closedMaterial = true;
+    _draftTimer?.cancel();
+    _persistMaterial();
+    WidgetsBinding.instance.removeObserver(this);
     title.dispose();
     passage.dispose();
     vocabulary.dispose();
@@ -1098,6 +1656,7 @@ class _MaterialEditorState extends State<MaterialEditor> {
     FocusScope.of(context).unfocus();
     setState(() => busy = true);
     try {
+      await _persistMaterial();
       await widget.repository.publish(
         title: title.text.trim(),
         passage: passage.text.trim(),
@@ -1116,6 +1675,13 @@ class _MaterialEditorState extends State<MaterialEditor> {
         keys: questions.map((q) => q.key).toList(),
         explanations: questions.map((q) => q.explanation.text.trim()).toList(),
       );
+      _published = true;
+      _draftTimer?.cancel();
+      try {
+        await _work?.remove('material', _draftId);
+      } catch (_) {
+        /* Published material remains available. */
+      }
       if (mounted) {
         Navigator.pop(context);
       }
@@ -1242,162 +1808,229 @@ class _MaterialEditorState extends State<MaterialEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Create reading material')),
-    body: Form(
-      key: form,
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text(
-            'Published versions are fixed. Review your passage, answer keys, and explanations before publishing.',
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            key: const Key('material-title'),
-            controller: title,
-            validator: requiredText,
-            decoration: const InputDecoration(labelText: 'Title'),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
-            initialValue: grade,
-            decoration: const InputDecoration(labelText: 'Target grade'),
-            items: [7, 8, 9, 10]
-                .map((g) => DropdownMenuItem(value: g, child: Text('Grade $g')))
-                .toList(),
-            onChanged: busy ? null : (g) => setState(() => grade = g!),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: difficulty,
-            decoration: const InputDecoration(labelText: 'Practice difficulty'),
-            items: readingDifficulties
-                .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                .toList(),
-            onChanged: busy ? null : (d) => setState(() => difficulty = d!),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Difficulty is teacher-selected; it is not a validated reading level.',
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            key: const Key('material-passage'),
-            controller: passage,
-            minLines: 5,
-            maxLines: 12,
-            validator: requiredText,
-            decoration: const InputDecoration(labelText: 'Passage'),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            key: const Key('material-vocabulary'),
-            controller: vocabulary,
-            minLines: 2,
-            maxLines: 5,
-            validator: validateVocabulary,
-            decoration: const InputDecoration(
-              labelText: 'Vocabulary notes (optional)',
-              hintText:
-                  'evidence = Information supporting a claim.\ncontext = Information surrounding an event.',
-              helperText: 'One word = meaning per line. Up to 20 words.',
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...questions.indexed.map((entry) {
-            final q = entry.$2;
-            return Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Text('Question ${entry.$1 + 1}'),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      key: ValueKey('question-${entry.$1}-prompt'),
-                      controller: q.prompt,
-                      validator: requiredText,
-                      decoration: const InputDecoration(labelText: 'Question'),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: q.skill,
-                      decoration: const InputDecoration(labelText: 'Skill'),
-                      items:
-                          [
-                                'Main idea',
-                                'Supporting details',
-                                'Inference',
-                                'Vocabulary',
-                              ]
-                              .map(
-                                (s) =>
-                                    DropdownMenuItem(value: s, child: Text(s)),
-                              )
-                              .toList(),
-                      onChanged: busy ? null : (s) => q.skill = s!,
-                    ),
-                    ...q.options.indexed.map(
-                      (o) => Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: TextFormField(
-                          key: ValueKey('question-${entry.$1}-option-${o.$1}'),
-                          controller: o.$2,
-                          validator: requiredText,
-                          decoration: InputDecoration(
-                            labelText: 'Option ${o.$1 + 1}',
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<int>(
-                      initialValue: q.key,
-                      decoration: const InputDecoration(
-                        labelText: 'Correct option',
-                      ),
-                      items: [0, 1, 2]
-                          .map(
-                            (i) => DropdownMenuItem(
-                              value: i,
-                              child: Text('Option ${i + 1}'),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: busy ? null : (i) => q.key = i!,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      key: ValueKey('question-${entry.$1}-explanation'),
-                      controller: q.explanation,
-                      validator: requiredText,
-                      decoration: const InputDecoration(
-                        labelText: 'Answer explanation',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
-          OutlinedButton(
-            onPressed: busy || questions.length >= 10
-                ? null
-                : () => setState(() => questions.add(QuestionDraft())),
-            child: const Text('Add question'),
-          ),
-          OutlinedButton.icon(
-            onPressed: busy ? null : preview,
-            icon: const Icon(Icons.preview_outlined),
-            label: const Text('Preview material'),
-          ),
-          FilledButton(
-            onPressed: busy ? null : save,
-            child: Text(busy ? 'Publishing…' : 'Publish material'),
-          ),
-        ],
+    appBar: AppBar(
+      title: Text(
+        widget.draftId == null ? 'Create reading material' : 'Edit saved draft',
       ),
     ),
+    body: _loadingMaterial
+        ? const Center(child: CircularProgressIndicator())
+        : AbsorbPointer(
+            absorbing: busy || _failedRestore,
+            child: Form(
+              key: form,
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Text(_saveStatus),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: busy || _failedRestore
+                        ? null
+                        : () async {
+                            _dirty = true;
+                            if (await _persistMaterial() && mounted) {
+                              message(context, 'Draft saved on this device.');
+                            }
+                          },
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('Save draft'),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Published versions are fixed. Review your passage, answer keys, and explanations before publishing.',
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('material-title'),
+                    controller: title,
+                    validator: requiredText,
+                    decoration: const InputDecoration(labelText: 'Title'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: grade,
+                    decoration: const InputDecoration(
+                      labelText: 'Target grade',
+                    ),
+                    items: [7, 8, 9, 10]
+                        .map(
+                          (g) => DropdownMenuItem(
+                            value: g,
+                            child: Text('Grade $g'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: busy
+                        ? null
+                        : (g) {
+                            setState(() => grade = g!);
+                            _scheduleMaterial();
+                          },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: difficulty,
+                    decoration: const InputDecoration(
+                      labelText: 'Practice difficulty',
+                    ),
+                    items: readingDifficulties
+                        .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                        .toList(),
+                    onChanged: busy
+                        ? null
+                        : (d) {
+                            setState(() => difficulty = d!);
+                            _scheduleMaterial();
+                          },
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Difficulty is teacher-selected; it is not a validated reading level.',
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const Key('material-passage'),
+                    controller: passage,
+                    minLines: 5,
+                    maxLines: 12,
+                    validator: requiredText,
+                    decoration: const InputDecoration(labelText: 'Passage'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const Key('material-vocabulary'),
+                    controller: vocabulary,
+                    minLines: 2,
+                    maxLines: 5,
+                    validator: validateVocabulary,
+                    decoration: const InputDecoration(
+                      labelText: 'Vocabulary notes (optional)',
+                      hintText:
+                          'evidence = Information supporting a claim.\ncontext = Information surrounding an event.',
+                      helperText:
+                          'One word = meaning per line. Up to 20 words.',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...questions.indexed.map((entry) {
+                    final q = entry.$2;
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          children: [
+                            Text('Question ${entry.$1 + 1}'),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              key: ValueKey('question-${entry.$1}-prompt'),
+                              controller: q.prompt,
+                              validator: requiredText,
+                              decoration: const InputDecoration(
+                                labelText: 'Question',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              initialValue: q.skill,
+                              decoration: const InputDecoration(
+                                labelText: 'Skill',
+                              ),
+                              items:
+                                  [
+                                        'Main idea',
+                                        'Supporting details',
+                                        'Inference',
+                                        'Vocabulary',
+                                      ]
+                                      .map(
+                                        (s) => DropdownMenuItem(
+                                          value: s,
+                                          child: Text(s),
+                                        ),
+                                      )
+                                      .toList(),
+                              onChanged: busy
+                                  ? null
+                                  : (s) {
+                                      q.skill = s!;
+                                      _scheduleMaterial();
+                                    },
+                            ),
+                            ...q.options.indexed.map(
+                              (o) => Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: TextFormField(
+                                  key: ValueKey(
+                                    'question-${entry.$1}-option-${o.$1}',
+                                  ),
+                                  controller: o.$2,
+                                  validator: requiredText,
+                                  decoration: InputDecoration(
+                                    labelText: 'Option ${o.$1 + 1}',
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<int>(
+                              initialValue: q.key,
+                              decoration: const InputDecoration(
+                                labelText: 'Correct option',
+                              ),
+                              items: [0, 1, 2]
+                                  .map(
+                                    (i) => DropdownMenuItem(
+                                      value: i,
+                                      child: Text('Option ${i + 1}'),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: busy
+                                  ? null
+                                  : (i) {
+                                      q.key = i!;
+                                      _scheduleMaterial();
+                                    },
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              key: ValueKey('question-${entry.$1}-explanation'),
+                              controller: q.explanation,
+                              validator: requiredText,
+                              decoration: const InputDecoration(
+                                labelText: 'Answer explanation',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                  OutlinedButton(
+                    onPressed: busy || questions.length >= 10
+                        ? null
+                        : () {
+                            final q = QuestionDraft();
+                            _watchQuestion(q);
+                            setState(() => questions.add(q));
+                            _scheduleMaterial();
+                          },
+                    child: const Text('Add question'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : preview,
+                    icon: const Icon(Icons.preview_outlined),
+                    label: const Text('Preview material'),
+                  ),
+                  FilledButton(
+                    onPressed: busy ? null : save,
+                    child: Text(busy ? 'Publishing…' : 'Publish material'),
+                  ),
+                ],
+              ),
+            ),
+          ),
   );
 }
 

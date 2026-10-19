@@ -1,3 +1,5 @@
+import 'local_work.dart';
+
 enum UserRole { student, teacher }
 
 class ReaderUser {
@@ -101,6 +103,7 @@ class ClassRoom {
 
 abstract class ReadingRepository {
   bool get isDemo;
+  WorkSession? get localWork;
   Future<ReaderUser?> currentUser();
   Future<ReaderUser> signIn(String email, String password);
   Future<ReaderUser> signUp(
