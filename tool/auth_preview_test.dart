@@ -33,6 +33,8 @@ void main() {
       icons.addFont(Future.value(ByteData.sublistView(bytes)));
       await icons.load();
     });
+    debugDisableShadows = false;
+    addTearDown(() => debugDisableShadows = true);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -59,6 +61,13 @@ void main() {
       });
     }
 
+    await tester.runAsync(
+      () => precacheImage(
+        const AssetImage('assets/branding/logo.png'),
+        boundary.currentContext!,
+      ),
+    );
+    await tester.pumpAndSettle();
     await capture('welcome');
     await tester.drag(
       find.byKey(const Key('welcome-swipe')),

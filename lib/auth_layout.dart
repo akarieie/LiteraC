@@ -63,8 +63,9 @@ class AuthLayout extends StatelessWidget {
             minimumSize: const Size.fromHeight(50),
             elevation: 3,
             shape: const StadiumBorder(),
-            textStyle: const TextStyle(
+            textStyle: TextStyle(
               fontSize: 16,
+              fontFamily: base.textTheme.labelLarge?.fontFamily,
               fontWeight: FontWeight.w700,
             ),
           ),
