@@ -34,6 +34,8 @@ class AuthLayout extends StatelessWidget {
           displayColor: authInk,
         ),
         inputDecorationTheme: InputDecorationTheme(
+          helperMaxLines: 3,
+          errorMaxLines: 3,
           filled: true,
           fillColor: Colors.white,
           border: border,
@@ -210,8 +212,8 @@ class _WelcomeStartState extends State<WelcomeStart> {
                   children: [
                     Image.asset(
                       'assets/branding/logo.png',
-                      width: 180,
-                      height: 180,
+                      width: constraints.maxHeight < 720 ? 120 : 180,
+                      height: constraints.maxHeight < 720 ? 120 : 180,
                       semanticLabel: 'LiteraC logo',
                     ),
                     const SizedBox(height: 20),

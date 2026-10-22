@@ -54,6 +54,9 @@ void main() {
         'reader@example.com',
       );
       await tester.enterText(find.byKey(const Key('login-password')), 'secret');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Sign in'));
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.text('Create an account'));

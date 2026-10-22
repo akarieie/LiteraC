@@ -102,6 +102,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<UserRole>(
+                isExpanded: true,
                 key: const Key('signup-role'),
                 initialValue: _role,
                 decoration: const InputDecoration(labelText: 'Account type'),
