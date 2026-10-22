@@ -142,7 +142,8 @@ class AuthLayout extends StatelessWidget {
                         24,
                         24 + MediaQuery.paddingOf(context).bottom,
                       ),
-                      child: Center(
+                      child: Align(
+                        alignment: Alignment.topCenter,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 400),
                           child: Column(
