@@ -34,6 +34,10 @@ class RecordingRepository extends DemoRepository {
 Future<void> openLogin(WidgetTester tester, ReadingRepository repo) async {
   await tester.pumpWidget(ReadingApp(repository: repo));
   await tester.pumpAndSettle();
+  if (find.byKey(const Key('welcome-continue')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const Key('welcome-continue')));
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> enterLogin(

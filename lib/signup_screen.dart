@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'auth.dart';
 import 'domain.dart';
+import 'auth_layout.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({
@@ -73,178 +74,156 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
-    child: Scaffold(
-      appBar: AppBar(
-        title: Text(_finishing ? 'Finish your profile' : 'Create account'),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: AutofillGroup(
-                onDisposeAction: AutofillContextAction.cancel,
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        _finishing
-                            ? 'One more step.'
-                            : 'Start your reading journey.',
-                        style: Theme.of(context).textTheme.headlineMedium,
+    child: AuthLayout(
+      title: _finishing ? 'FINISH PROFILE' : 'SIGN UP',
+      onBack: _busy ? null : () => Navigator.pop(context),
+      child: AutofillGroup(
+        onDisposeAction: AutofillContextAction.cancel,
+        child: Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_finishing) ...[
+                const Text(
+                  'Choose your name and account type to finish setting up your workspace.',
+                ),
+                const SizedBox(height: 16),
+              ],
+              TextFormField(
+                key: const Key('signup-name'),
+                controller: _name,
+                enabled: !_busy,
+                validator: validateDisplayName,
+                autofillHints: const [AutofillHints.name],
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Your name'),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<UserRole>(
+                isExpanded: true,
+                key: const Key('signup-role'),
+                initialValue: _role,
+                decoration: const InputDecoration(labelText: 'Account type'),
+                items: const [
+                  DropdownMenuItem(
+                    value: UserRole.student,
+                    child: Text('Student'),
+                  ),
+                  DropdownMenuItem(
+                    value: UserRole.teacher,
+                    child: Text('Teacher'),
+                  ),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (role) => setState(() => _role = role!),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Choose carefully. Your account type cannot be changed in the app.',
+              ),
+              if (!_finishing) ...[
+                const SizedBox(height: 16),
+                TextFormField(
+                  key: const Key('signup-email'),
+                  controller: _email,
+                  enabled: !_busy,
+                  validator: validateEmail,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.newUsername],
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'Email address'),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  key: const Key('signup-password'),
+                  controller: _password,
+                  enabled: !_busy,
+                  validator: validateRegistrationPassword,
+                  obscureText: _obscure,
+                  autofillHints: const [AutofillHints.newPassword],
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    helperText: 'At least 8 characters',
+                    suffixIcon: IconButton(
+                      tooltip: _obscure ? 'Show password' : 'Hide password',
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _obscure = !_obscure),
+                      icon: Icon(
+                        _obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _finishing
-                            ? 'You are signed in. Choose your name and account type to finish setting up your workspace.'
-                            : 'Create a student or teacher account. Teachers manage their own classes; students join with a class code.',
-                      ),
-                      const SizedBox(height: 24),
-                      TextFormField(
-                        key: const Key('signup-name'),
-                        controller: _name,
-                        enabled: !_busy,
-                        validator: validateDisplayName,
-                        autofillHints: const [AutofillHints.name],
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Your name',
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      DropdownButtonFormField<UserRole>(
-                        key: const Key('signup-role'),
-                        initialValue: _role,
-                        decoration: const InputDecoration(
-                          labelText: 'Account type',
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: UserRole.student,
-                            child: Text('Student'),
-                          ),
-                          DropdownMenuItem(
-                            value: UserRole.teacher,
-                            child: Text('Teacher'),
-                          ),
-                        ],
-                        onChanged: _busy
-                            ? null
-                            : (role) => setState(() => _role = role!),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Choose carefully. Your account type cannot be changed in the app.',
-                      ),
-                      if (!_finishing) ...[
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          key: const Key('signup-email'),
-                          controller: _email,
-                          enabled: !_busy,
-                          validator: validateEmail,
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.newUsername],
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Email address',
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          key: const Key('signup-password'),
-                          controller: _password,
-                          enabled: !_busy,
-                          validator: validateRegistrationPassword,
-                          obscureText: _obscure,
-                          autofillHints: const [AutofillHints.newPassword],
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(
-                            labelText: 'Password',
-                            helperText: 'At least 8 characters',
-                            suffixIcon: IconButton(
-                              tooltip: _obscure
-                                  ? 'Show password'
-                                  : 'Hide password',
-                              onPressed: _busy
-                                  ? null
-                                  : () => setState(() => _obscure = !_obscure),
-                              icon: Icon(
-                                _obscure
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          key: const Key('signup-confirm'),
-                          controller: _confirm,
-                          enabled: !_busy,
-                          obscureText: _obscure,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          validator: (value) =>
-                              value != _password.text ||
-                                  (value?.isEmpty ?? true)
-                              ? 'Passwords must match.'
-                              : null,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _submit(),
-                          decoration: const InputDecoration(
-                            labelText: 'Confirm password',
-                          ),
-                        ),
-                      ],
-                      if (widget.repository.isDemo) ...[
-                        const SizedBox(height: 16),
-                        const Text(
-                          'DEMO MODE • Account creation is available in the connected app only.',
-                        ),
-                      ],
-                      if (_error != null) ...[
-                        const SizedBox(height: 16),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _busy || widget.repository.isDemo
-                            ? null
-                            : _submit,
-                        child: Text(
-                          _busy
-                              ? 'Saving your account…'
-                              : _finishing
-                              ? 'Finish setup'
-                              : 'Create account',
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _busy ? null : () => Navigator.pop(context),
-                        child: const Text('Back to sign in'),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  key: const Key('signup-confirm'),
+                  controller: _confirm,
+                  enabled: !_busy,
+                  obscureText: _obscure,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  validator: (value) =>
+                      value != _password.text || (value?.isEmpty ?? true)
+                      ? 'Passwords must match.'
+                      : null,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _submit(),
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm password',
+                  ),
+                ),
+              ],
+              if (widget.repository.isDemo) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  'DEMO MODE • Account creation is available in the connected app only.',
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 16),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: _busy || widget.repository.isDemo ? null : _submit,
+                child: Text(
+                  _busy
+                      ? 'Saving your account…'
+                      : _finishing
+                      ? 'Finish setup'
+                      : 'Create account',
+                ),
               ),
-            ),
+              const SizedBox(height: 16),
+              TextButton(
+                style: TextButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFAA78),
+                  minimumSize: const Size.fromHeight(52),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: _busy ? null : () => Navigator.pop(context),
+                child: const Text('Back to sign in'),
+              ),
+            ],
           ),
         ),
       ),
