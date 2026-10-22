@@ -60,7 +60,7 @@ class AuthLayout extends StatelessWidget {
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFFC45116),
             foregroundColor: Colors.white,
-            minimumSize: const Size.fromHeight(50),
+            minimumSize: const Size.fromHeight(52),
             elevation: 3,
             shape: const StadiumBorder(),
             textStyle: TextStyle(
@@ -73,7 +73,7 @@ class AuthLayout extends StatelessWidget {
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
             foregroundColor: authInk,
-            minimumSize: const Size(48, 48),
+            minimumSize: const Size(48, 52),
           ),
         ),
       ),
@@ -85,7 +85,10 @@ class AuthLayout extends StatelessWidget {
             builder: (context, constraints) => SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight,
+                  minWidth: constraints.maxWidth,
+                ),
                 child: Column(
                   children: [
                     SizedBox(
@@ -205,7 +208,10 @@ class _WelcomeStartState extends State<WelcomeStart> {
           builder: (context, constraints) => SingleChildScrollView(
             physics: const NeverScrollableScrollPhysics(),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight,
+                minWidth: constraints.maxWidth,
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(28),
                 child: Column(
@@ -232,7 +238,7 @@ class _WelcomeStartState extends State<WelcomeStart> {
                       textAlign: TextAlign.center,
                       style: TextStyle(color: authInk, fontSize: 17),
                     ),
-                    SizedBox(height: constraints.maxHeight < 720 ? 28 : 72),
+                    SizedBox(height: constraints.maxHeight < 720 ? 24 : 40),
                     if (widget.restoring)
                       const CircularProgressIndicator()
                     else

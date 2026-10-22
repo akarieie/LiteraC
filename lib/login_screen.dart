@@ -330,11 +330,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   )
                                 : const Text('Sign in'),
                           ),
+                          const SizedBox(height: 16),
                           TextButton(
                             onPressed: _busy ? null : _register,
                             style: TextButton.styleFrom(
                               backgroundColor: const Color(0xFFFFAA78),
-                              elevation: 2,
+                              minimumSize: const Size.fromHeight(52),
+                              elevation: 0,
                               shape: const StadiumBorder(),
                             ),
                             child: const Text('Create an account'),

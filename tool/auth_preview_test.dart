@@ -9,6 +9,12 @@ import 'package:reading_practice/auth.dart';
 import 'package:reading_practice/demo_repository.dart';
 import 'package:reading_practice/main.dart';
 
+// Sample repository renders the connected form layout without any cloud calls.
+class AuthPreviewRepository extends DemoRepository {
+  @override
+  bool get isDemo => false;
+}
+
 void main() {
   testWidgets('render login, errors, reset, and a compact layout', (
     tester,
@@ -43,7 +49,7 @@ void main() {
       await tester.pumpWidget(
         RepaintBoundary(
           key: boundary,
-          child: ReadingApp(repository: DemoRepository()),
+          child: ReadingApp(repository: AuthPreviewRepository()),
         ),
       );
       await tester.pumpAndSettle();
@@ -70,6 +76,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       await capture('welcome');
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+      addTearDown(tester.view.resetPadding);
+      await tester.pumpAndSettle();
+      await capture('phone-welcome');
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding = const FakeViewPadding();
+      await tester.pumpAndSettle();
       await tester.drag(
         find.byKey(const Key('welcome-swipe')),
         const Offset(0, -200),

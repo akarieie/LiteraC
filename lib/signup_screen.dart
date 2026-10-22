@@ -213,7 +213,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       : 'Create account',
                 ),
               ),
+              const SizedBox(height: 16),
               TextButton(
+                style: TextButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFAA78),
+                  minimumSize: const Size.fromHeight(52),
+                  shape: const StadiumBorder(),
+                ),
                 onPressed: _busy ? null : () => Navigator.pop(context),
                 child: const Text('Back to sign in'),
               ),
