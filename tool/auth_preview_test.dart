@@ -59,6 +59,12 @@ void main() {
       });
     }
 
+    await capture('welcome');
+    await tester.drag(
+      find.byKey(const Key('welcome-swipe')),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
     await capture('login');
     await tester.enterText(
       find.byKey(const Key('login-email')),

@@ -4,6 +4,7 @@ import 'auth.dart';
 import 'domain.dart';
 import 'screens.dart';
 import 'signup_screen.dart';
+import 'auth_layout.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.repository});
@@ -17,6 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false, _restoring = true, _obscure = true;
+  bool _showLogin = false;
   String? _error;
 
   @override
@@ -49,6 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() {
           _restoring = false;
           _error = authenticationMessage(e);
+          _showLogin = true;
         });
       }
     }
@@ -78,6 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _openWorkspace(ReaderUser user) async {
     if (!mounted) return;
+    setState(() => _showLogin = true);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => HomeScreen(repository: widget.repository, user: user),
@@ -139,6 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
+      _showLogin = true;
       _error = null;
     });
     try {
@@ -188,52 +193,36 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 380),
+    transitionBuilder: (child, animation) => FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, .12),
+          end: Offset.zero,
+        ).animate(animation),
+        child: child,
+      ),
+    ),
+    child: !_showLogin
+        ? WelcomeStart(
+            key: const ValueKey('welcome'),
+            restoring: _restoring,
+            onContinue: () => setState(() => _showLogin = true),
+          )
+        : AuthLayout(
+            key: const ValueKey('login'),
+            title: 'LOG IN',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Image.asset(
-                      'assets/branding/logo.png',
-                      width: 54,
-                      height: 54,
-                      semanticLabel: 'LiteraC logo',
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'LiteraC',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Text(
-                            'For Grades 7–10',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 32),
-                Text(
-                  'Welcome back.',
-                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
                 const Text(
-                  'Your next chapter starts here. Sign in to continue.',
+                  'Welcome back.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 24),
                 if (_restoring)
@@ -343,6 +332,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           TextButton(
                             onPressed: _busy ? null : _register,
+                            style: TextButton.styleFrom(
+                              backgroundColor: const Color(0xFFFFAA78),
+                              elevation: 2,
+                              shape: const StadiumBorder(),
+                            ),
                             child: const Text('Create an account'),
                           ),
                           const SizedBox(height: 16),
@@ -411,9 +405,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
           ),
-        ),
-      ),
-    ),
   );
 }
 

@@ -67,6 +67,10 @@ class RegistrationRepository extends DemoRepository {
 Future<void> open(WidgetTester tester, RegistrationRepository repo) async {
   await tester.pumpWidget(ReadingApp(repository: repo));
   await tester.pumpAndSettle();
+  if (find.byKey(const Key('welcome-continue')).evaluate().isNotEmpty) {
+    await tester.tap(find.byKey(const Key('welcome-continue')));
+    await tester.pumpAndSettle();
+  }
   await tester.ensureVisible(find.text('Create an account'));
   await tester.tap(find.text('Create an account'));
   await tester.pumpAndSettle();
@@ -166,7 +170,7 @@ void main() {
       ..failure = const AuthenticationFailure('profile-incomplete');
     await open(tester, repo);
     await fill(tester, teacher: true);
-    expect(find.text('Finish your profile'), findsOneWidget);
+    expect(find.text('FINISH PROFILE'), findsOneWidget);
     expect(find.byKey(const Key('signup-password')), findsNothing);
     await tester.ensureVisible(find.text('Finish setup'));
     await tester.tap(find.text('Finish setup'));
@@ -182,7 +186,11 @@ void main() {
       final repo = RegistrationRepository()..missingProfile = true;
       await tester.pumpWidget(ReadingApp(repository: repo));
       await tester.pumpAndSettle();
-      expect(find.text('Finish your profile'), findsOneWidget);
+      if (find.byKey(const Key('welcome-continue')).evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(const Key('welcome-continue')));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('FINISH PROFILE'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('signup-name')), 'Recovered');
       await tester.tap(find.text('Finish setup'));
       await tester.pumpAndSettle();
@@ -197,6 +205,10 @@ void main() {
     final repo = RegistrationRepository()..missingProfile = true;
     await tester.pumpWidget(ReadingApp(repository: repo));
     await tester.pumpAndSettle();
+    if (find.byKey(const Key('welcome-continue')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('welcome-continue')));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('Back to sign in'));
     await tester.pumpAndSettle();
     expect(repo.signOuts, 1);
@@ -205,6 +217,10 @@ void main() {
   testWidgets('registration is disabled in demo mode', (tester) async {
     await tester.pumpWidget(ReadingApp(repository: DemoRepository()));
     await tester.pumpAndSettle();
+    if (find.byKey(const Key('welcome-continue')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('welcome-continue')));
+      await tester.pumpAndSettle();
+    }
     await tester.ensureVisible(find.text('Create an account'));
     await tester.tap(find.text('Create an account'));
     await tester.pumpAndSettle();
@@ -250,6 +266,10 @@ void main() {
     final repo = RegistrationRepository();
     await tester.pumpWidget(ReadingApp(repository: repo));
     await tester.pumpAndSettle();
+    if (find.byKey(const Key('welcome-continue')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('welcome-continue')));
+      await tester.pumpAndSettle();
+    }
     repo.missingProfile = true;
     await tester.enterText(
       find.byKey(const Key('login-email')),
@@ -262,7 +282,7 @@ void main() {
     await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
-    expect(find.text('Finish your profile'), findsOneWidget);
+    expect(find.text('FINISH PROFILE'), findsOneWidget);
     expect(repo.registrations, 0);
   });
 }

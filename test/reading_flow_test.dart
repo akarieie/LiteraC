@@ -70,6 +70,10 @@ void main() {
   testWidgets('student can read, answer, and review a passage', (tester) async {
     await tester.pumpWidget(ReadingApp(repository: DemoRepository()));
     await tester.pumpAndSettle();
+    if (find.byKey(const Key('welcome-continue')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('welcome-continue')));
+      await tester.pumpAndSettle();
+    }
     await tester.ensureVisible(find.text('Fill student account'));
     await tester.tap(find.text('Fill student account'));
     await tester.pump();
