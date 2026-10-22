@@ -62,7 +62,6 @@ void main() {
       await tester.ensureVisible(find.text('Create an account'));
       await tester.tap(find.text('Create an account'));
       await tester.pumpAndSettle();
-      debugDumpRenderTree();
       await tester.ensureVisible(find.byKey(const Key('signup-confirm')));
       expect(find.byKey(const Key('signup-confirm')), findsOneWidget);
       expect(tester.takeException(), isNull);

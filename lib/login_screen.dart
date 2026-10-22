@@ -325,7 +325,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ),
                                       ),
                                       SizedBox(width: 12),
-                                      Text('Signing in…'),
+                                      Flexible(child: Text('Signing in…')),
                                     ],
                                   )
                                 : const Text('Sign in'),
