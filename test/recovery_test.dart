@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reading_practice/auth.dart';
@@ -5,6 +6,33 @@ import 'package:reading_practice/demo_repository.dart';
 import 'package:reading_practice/domain.dart';
 import 'package:reading_practice/local_work.dart';
 import 'package:reading_practice/screens.dart';
+
+class DelayedPublishRepository extends DemoRepository {
+  final completion = Completer<void>();
+  @override
+  Future<void> publish({
+    required String title,
+    required String passage,
+    required int grade,
+    required String difficulty,
+    required List<ReadingQuestion> questions,
+    required List<int> keys,
+    required List<String> explanations,
+    Map<String, String> vocabulary = const {},
+  }) async {
+    await completion.future;
+    await super.publish(
+      title: title,
+      passage: passage,
+      grade: grade,
+      difficulty: difficulty,
+      questions: questions,
+      keys: keys,
+      explanations: explanations,
+      vocabulary: vocabulary,
+    );
+  }
+}
 
 class RecoveryRepository extends DemoRepository {
   RecoveryRepository({super.workStore});
@@ -225,4 +253,67 @@ void main() {
       expect((await teacherRepo.materials()).length, count);
     },
   );
+  for (final succeeds in [true, false]) {
+    testWidgets(
+      'publishing blocks Back and restores navigation after ${succeeds ? "success" : "failure"}',
+      (tester) async {
+        final repo = DelayedPublishRepository();
+        await repo.signIn(DemoAccounts.teacherEmail, DemoAccounts.password);
+        await repo.localWork!.write('material', 'draft-id', materialData());
+        final initialCount = (await repo.materials()).length;
+        await mount(
+          tester,
+          Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        MaterialEditor(repository: repo, draftId: 'draft-id'),
+                  ),
+                ),
+                child: const Text('Open draft'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open draft'));
+        await tester.pumpAndSettle();
+        await reveal(tester, find.text('Publish material'));
+        await tester.tap(find.text('Publish material'));
+        await tester.pumpAndSettle();
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(MaterialEditor), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(MaterialEditor), findsOneWidget);
+        expect(await repo.localWork!.read('material', 'draft-id'), isNotNull);
+        expect((await repo.materials()).length, initialCount);
+
+        if (succeeds) {
+          repo.completion.complete();
+        } else {
+          repo.completion.completeError(StateError('offline'));
+        }
+        await tester.pumpAndSettle();
+
+        if (succeeds) {
+          expect(find.byType(MaterialEditor), findsNothing);
+          expect(await repo.localWork!.read('material', 'draft-id'), isNull);
+          expect((await repo.materials()).length, initialCount + 1);
+        } else {
+          expect(find.byType(MaterialEditor), findsOneWidget);
+          expect(find.text('Publish material'), findsOneWidget);
+          expect(await repo.localWork!.read('material', 'draft-id'), isNotNull);
+          expect((await repo.materials()).length, initialCount);
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+          expect(find.byType(MaterialEditor), findsNothing);
+        }
+      },
+    );
+  }
 }

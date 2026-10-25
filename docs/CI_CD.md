@@ -12,17 +12,34 @@ git remote add origin YOUR_REPOSITORY_GIT_URL
 git push -u origin main
 ```
 
-Enable branch protection requiring the `flutter` and `rules` checks. Keep working changes on feature branches and merge through pull requests.
+Keep working changes on feature branches and merge through pull requests. Checks now run manually. If branch protection requires automatically posted checks, review that setting: a PR will not generate `flutter` or `rules` checks by itself. Run checks deliberately on the reviewed branch before merging.
 
-## Continuous integration
+## Manual checks and APK builds
 
-`ci.yml` runs on PRs, pushes to main/develop, and manual dispatch:
+To conserve the free Actions allowance, `ci.yml` uses only `workflow_dispatch`. Pushes and pull requests do not start it automatically.
 
-1. Flutter 3.38.5, Dart format, static analysis and Flutter tests.
-2. Client-SDK Firestore Security Rules and workflow integration tests against the local emulator (`demo-reading-circle`), including teacher grading.
-3. Demo and Spark-connected debug APKs attached to the successful Flutter job for 14 days. The demo artifact is sample-data mode. `reading-circle-spark-apk` connects to `reading-1eb24` after console setup. Neither debug artifact is a production release. Download it from the workflow's Artifacts section.
+After this workflow change is merged into the default branch:
 
-The platform scaffold is generated with a fixed Flutter version. Third-party actions use version tags; consider pinning reviewed action commit SHAs under your repository policy.
+1. Open **Actions → Manual checks and APK → Run workflow**.
+2. Select the reviewed branch.
+3. Choose `firebase` (default) for the connected APK, `demo` for sample data, or `checks` for validation without an APK.
+4. Click **Run workflow**. Each run first checks Firestore rules, then Dart formatting, analysis and the complete Flutter test suite.
+5. Download `literac-firebase-apk` or `literac-demo-apk` from the run's Artifacts section within **one day**. Each build produces only the selected debug APK; neither is a production release.
+
+Routine runs no longer render screenshots or upload screenshots, coverage or lockfile artifacts. Failed checks prevent building. Existing cancellation of an older run on the same branch is retained. No workflow was dispatched to validate this configuration change, to avoid consuming the exhausted allowance.
+
+The platform scaffold is generated with Flutter 3.38.5. Third-party actions use version tags; consider pinning reviewed action commit SHAs under your repository policy.
+
+### Freeing artifact storage
+
+Download any APK you need to keep first. Open **Actions**, select an old completed run, scroll to **Artifacts**, and click the trash icon beside each unwanted artifact. Start with old APKs. Artifact deletion is permanent; it does not delete source code or commits.
+
+One-day retention applies to new uploads; it does not retroactively remove older artifacts. Deleting artifacts frees storage but does not restore consumed runner minutes. GitHub minutes reset with the billing cycle. The previous upload error stated quota usage is recalculated every 6–12 hours, so an immediate retry may still fail.
+
+Official instructions:
+- https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts
+- https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow
+- https://docs.github.com/en/billing/concepts/product-billing/github-actions
 
 ## Signed pilot build
 
@@ -63,4 +80,4 @@ Deployment credentials need project-specific IAM permissions; follow Firebase's 
 
 ## Spark billing boundary
 
-Active deployment workflows use `--only firestore:rules,firestore:indexes`. Cloud Functions are not installed, tested, or deployed by these workflows. No cloud deployment runs on a pull request. The optional signed delivery workflow still needs administrator credentials and signing secrets; use the connected debug artifact for the initial two-device test. If branch protection requires the old `backend` check, remove that obsolete requirement; keep `flutter` and `rules`.
+Active deployment workflows use `--only firestore:rules,firestore:indexes`. Cloud Functions are not installed, tested, or deployed by these workflows. No cloud deployment runs on a pull request. The optional signed delivery workflow still needs administrator credentials and signing secrets; use the connected debug artifact for the initial two-device test. If branch protection requires the old `backend` check, remove that obsolete requirement; review the `flutter` and `rules` requirements for the manual workflow.
