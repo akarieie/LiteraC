@@ -72,7 +72,7 @@ jobs:
           name: reading-circle-signed-pilot-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
       - name: Clean signing files
         if: always()
         run: rm -f android/app/upload-keystore.jks android/key.properties pilot-config.json

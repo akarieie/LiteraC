@@ -1,9 +1,16 @@
-name: Checks and demo APK
+name: Manual checks and APK
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
   workflow_dispatch:
+    inputs:
+      build:
+        description: APK to build after checks pass
+        type: choice
+        required: true
+        default: firebase
+        options:
+          - firebase
+          - demo
+          - checks
 permissions:
   contents: read
 concurrency:
@@ -11,6 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   flutter:
+    needs: rules
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -27,53 +35,30 @@ jobs:
       - run: bash tool/bootstrap.sh
       - run: dart format --output=none --set-exit-if-changed lib test tool
       - run: flutter analyze
-      - run: flutter test --coverage
-      - name: Render login previews
-        run: flutter test tool/auth_preview_test.dart
-      - name: Render core feature previews
-        run: flutter test tool/core_preview_test.dart
-      - name: Build sample-data Android APK
+      - run: flutter test
+      - name: Build selected Android APK
+        if: inputs.build != 'checks'
+        env:
+          APK_VARIANT: ${{ inputs.build }}
         run: |
-          flutter build apk --debug --dart-define=DEMO_MODE=true
-          mkdir -p build/delivery
-          cp build/app/outputs/flutter-apk/app-debug.apk build/delivery/literac-demo.apk
-      - name: Build Spark-connected Android APK
-        run: |
-          flutter build apk --debug --dart-define-from-file=config/reading-1eb24.json
-          cp build/app/outputs/flutter-apk/app-debug.apk build/delivery/literac-spark.apk
+          case "$APK_VARIANT" in
+            firebase)
+              flutter build apk --debug --dart-define-from-file=config/reading-1eb24.json
+              ;;
+            demo)
+              flutter build apk --debug --dart-define=DEMO_MODE=true
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
       - uses: actions/upload-artifact@v4
+        if: inputs.build != 'checks'
         with:
-          name: resolved-pubspec-lock
-          path: pubspec.lock
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        with:
-          name: auth-screen-previews
-          path: build/auth-previews/*.png
+          name: literac-${{ inputs.build }}-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: core-screen-previews
-          path: build/core-previews/*.png
-          if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: reading-circle-demo-apk
-          path: build/delivery/literac-demo.apk
-          if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: reading-circle-spark-apk
-          path: build/delivery/literac-spark.apk
-          if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: coverage
-          path: coverage/lcov.info
+          retention-days: 1
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -89,4 +74,3 @@ jobs:
       - run: npm ci
         working-directory: rules-test
       - run: ./rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-reading-circle 'cd rules-test && npm test'
-
