@@ -25,10 +25,7 @@ jobs:
           channel: stable
           cache: true
       - run: bash tool/bootstrap.sh
-      - name: Format regression fixture for test-first verification
-        run: |
-          dart format lib test tool
-          cat test/recovery_test.dart
+      - run: dart format --output=none --set-exit-if-changed lib test tool
       - run: flutter analyze
       - run: flutter test --coverage
       - name: Render login previews

@@ -1679,7 +1679,11 @@ class _MaterialEditorState extends State<MaterialEditor>
         /* Published material remains available. */
       }
       if (mounted) {
-        Navigator.pop(context);
+        setState(() => busy = false);
+        await WidgetsBinding.instance.endOfFrame;
+        if (mounted) {
+          Navigator.pop(context);
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -1803,7 +1807,10 @@ class _MaterialEditorState extends State<MaterialEditor>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !busy, child: _buildEditor(context));
+
+  Widget _buildEditor(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(
         widget.draftId == null ? 'Create reading material' : 'Edit saved draft',

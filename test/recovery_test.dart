@@ -269,10 +269,8 @@ void main() {
                 onPressed: () => Navigator.push<void>(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => MaterialEditor(
-                      repository: repo,
-                      draftId: 'draft-id',
-                    ),
+                    builder: (_) =>
+                        MaterialEditor(repository: repo, draftId: 'draft-id'),
                   ),
                 ),
                 child: const Text('Open draft'),
