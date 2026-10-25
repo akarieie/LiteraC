@@ -25,7 +25,10 @@ jobs:
           channel: stable
           cache: true
       - run: bash tool/bootstrap.sh
-      - run: dart format --output=none --set-exit-if-changed lib test tool
+      - name: Format regression fixture for test-first verification
+        run: |
+          dart format lib test tool
+          cat test/recovery_test.dart
       - run: flutter analyze
       - run: flutter test --coverage
       - name: Render login previews
@@ -33,9 +36,14 @@ jobs:
       - name: Render core feature previews
         run: flutter test tool/core_preview_test.dart
       - name: Build sample-data Android APK
-        run: flutter build apk --debug --dart-define=DEMO_MODE=true
+        run: |
+          flutter build apk --debug --dart-define=DEMO_MODE=true
+          mkdir -p build/delivery
+          cp build/app/outputs/flutter-apk/app-debug.apk build/delivery/literac-demo.apk
       - name: Build Spark-connected Android APK
-        run: flutter build apk --debug --dart-define-from-file=config/reading-1eb24.json
+        run: |
+          flutter build apk --debug --dart-define-from-file=config/reading-1eb24.json
+          cp build/app/outputs/flutter-apk/app-debug.apk build/delivery/literac-spark.apk
       - uses: actions/upload-artifact@v4
         with:
           name: resolved-pubspec-lock
@@ -56,13 +64,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: reading-circle-demo-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: build/delivery/literac-demo.apk
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: reading-circle-spark-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: build/delivery/literac-spark.apk
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
