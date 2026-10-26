@@ -1,6 +1,7 @@
 import 'domain.dart';
 import 'auth.dart';
 import 'local_work.dart';
+import 'offline_models.dart';
 
 class DemoRepository implements ReadingRepository {
   ReaderUser? _user;
@@ -18,8 +19,10 @@ class DemoRepository implements ReadingRepository {
   final _submissions = <String, ReadingResult>{};
   int _sequence = 0;
   final WorkStore _work;
-  DemoRepository({WorkStore? workStore})
-    : _work = workStore ?? MemoryWorkStore() {
+  final WorkStore _downloads;
+  DemoRepository({WorkStore? workStore, WorkStore? downloadStore})
+    : _work = workStore ?? MemoryWorkStore(),
+      _downloads = downloadStore ?? MemoryWorkStore() {
     _classes.add(
       const ClassRoom(
         'class-demo',
@@ -45,6 +48,42 @@ class DemoRepository implements ReadingRepository {
   @override
   WorkSession? get localWork =>
       _user == null ? null : _work.forAccount('demo:${_user!.id}');
+  @override
+  WorkSession? get downloadedWork => _user == null
+      ? null
+      : _downloads.forAccount(offlineScope('demo', _user!.id));
+  @override
+  DateTime? get offlineProfileVerifiedAt => null;
+  @override
+  Future<OfflineDownload> fetchDownload(String assignmentId) async {
+    final user = _user;
+    if (user == null || user.role != UserRole.student) {
+      throw const AuthenticationFailure('invalid-credential');
+    }
+    final task = _tasks
+        .where((t) => t.id == assignmentId && t.studentId == user.id)
+        .firstOrNull;
+    if (task == null) throw StateError('Activity not found.');
+    final result = _results
+        .where((r) => r.assignmentId == task.id && r.studentId == user.id)
+        .firstOrNull;
+    return OfflineDownload(
+      task: ReadingTask(
+        task.id,
+        task.material,
+        task.studentId,
+        classId: task.classId,
+        submitted:
+            task.submitted ||
+            result != null ||
+            _submissions.containsKey(task.id),
+        dueAt: task.dueAt,
+      ),
+      result: result,
+      savedAt: DateTime.now(),
+    );
+  }
+
   @override
   Future<ReaderUser?> currentUser() async => _user;
   @override

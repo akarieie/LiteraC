@@ -1,6 +1,6 @@
 # LiteraC offline activity library design
 
-Status: proposed for review; no application code or Actions runs in this change.
+Status: approved by the project owner on 26 October 2026; implemented in the feature branch, pending Android and device acceptance. No Actions runs were dispatched.
 
 ## Intent and approved scope
 
@@ -73,4 +73,4 @@ No automatic eviction of drafts or unsent work. Report database/storage failures
 
 ## Review decision
 
-Confirm the proposed first slice and SQLite approach before implementation. The existing approved plan remains authoritative; this design does not mark the offline feature implemented.
+The project owner approved this first slice and SQLite approach. The existing project plan remains authoritative; implementation evidence and remaining device checks are recorded in docs/superpowers/plans/2026-10-26-offline-library-validation.md.
