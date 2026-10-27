@@ -135,7 +135,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   repository: widget.repository,
                   allowQuiz: !d.task.submitted && d.result == null,
                   offlineNotice:
-                      'Downloaded ${savedTime(d.savedAt)}. This copy may be outdated. Answers save on this device; submitting requires a connection.',
+                      'Downloaded ${savedTime(d.savedAt)}. This copy may be outdated. Answers save on this device; queued submissions send while the app is open and connected.',
                 ),
         ),
       );

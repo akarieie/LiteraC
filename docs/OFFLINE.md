@@ -1,6 +1,6 @@
 # Offline activity library
 
-This milestone adds explicit student activity downloads. It does not add an automatic submission queue or audio recording.
+This milestone adds explicit student activity downloads. The submission-queue milestone adds durable answers and foreground sending; see SUBMISSION_QUEUE.md. Audio recording remains separate.
 
 ## Using downloads
 
@@ -27,7 +27,7 @@ Records are validated, checksummed and read back inside a SQLite transaction bef
 
 ## Remaining milestones
 
-Manual Submit still requires a server-confirmed receipt. Failed sends keep answer drafts. Durable offline submission, automatic retries, background sync, Supabase storage and audio recording remain separate work.
+In the student workspace, Submit commits a local queue record before confirming Waiting to send. Foreground retries and Sync now obtain a server-confirmed receipt before Awaiting grading. Closed-app background sync, Supabase storage and audio recording remain separate work.
 
 ## Device acceptance checklist
 
@@ -38,4 +38,4 @@ Manual Submit still requires a server-confirmed receipt. Failed sends keep answe
 - Switch accounts and confirm download isolation.
 - Reconnect and refresh the saved result; test interrupted downloads and low storage.
 
-Use the manual GitHub workflow on the feature branch for checks or a Firebase APK. No workflow is dispatched automatically by this change.
+Use the manual GitHub workflow or local Flutter build for checks and a Firebase APK. No workflow is dispatched automatically by this change.

@@ -9,8 +9,11 @@ import 'local_work.dart';
 import 'offline_models.dart';
 import 'offline_session.dart';
 import 'sqlite_work_store.dart';
+import 'submission_outbox.dart';
+import 'submission_transport.dart';
 
-class FirebaseReadingRepository implements ReadingRepository {
+class FirebaseReadingRepository
+    implements ReadingRepository, QueuedSubmissionSender {
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
   ReaderUser? _user;
@@ -544,6 +547,89 @@ class FirebaseReadingRepository implements ReadingRepository {
       });
     });
     throw const SubmissionPending();
+  }
+
+  @override
+  Future<SendReceipt> sendQueued(OutboxEntry entry) async {
+    final uid = entry.bundle.task.studentId;
+    void guard() {
+      if (_user?.id != uid || _auth.currentUser?.uid != uid) {
+        throw const SendFailure('unauthenticated');
+      }
+    }
+
+    ReadingTask taskFrom(Map<String, dynamic> m) => ReadingTask(
+      entry.id,
+      _material(
+        m['materialId'] as String,
+        Map<String, dynamic>.from(m['material'] as Map),
+      ),
+      m['studentId'] as String,
+      classId: m['classId'] as String? ?? '',
+    );
+    const online = GetOptions(source: Source.server);
+    try {
+      guard();
+      final assignmentRef = _db.collection('assignments').doc(entry.id);
+      final assignment = await assignmentRef.get(online);
+      guard();
+      if (!assignment.exists) throw const SendFailure('missing');
+      verifyQueuedActivity(entry, taskFrom(assignment.data()!));
+      final submissionRef = _db.collection('submissions').doc(entry.id);
+      // Firestore transactions require a connection. Reconcile and revalidate
+      // in the same transaction that creates the deterministic submission.
+      await _db.runTransaction((tx) async {
+        guard();
+        final fresh = await tx.get(assignmentRef);
+        guard();
+        final data = fresh.data();
+        if (data == null) throw const SendFailure('missing');
+        verifyQueuedActivity(entry, taskFrom(data));
+        final previous = await tx.get(submissionRef);
+        guard();
+        if (previous.exists) {
+          final old = previous.data()!;
+          if (old['studentId'] != uid || old['assignmentId'] != entry.id) {
+            throw const SendFailure('permission-denied');
+          }
+          try {
+            verifyAcceptedAnswers(entry.answers, old['answers']);
+          } on SendFailure {
+            throw SendFailure(
+              'conflict',
+              serverStatus: old['status'] == 'graded'
+                  ? 'Graded'
+                  : 'Awaiting grading',
+            );
+          }
+          return;
+        }
+        tx.set(submissionRef, {
+          'assignmentId': entry.id,
+          'studentId': uid,
+          'teacherId': data['teacherId'],
+          'answers': entry.answers,
+          'status': 'pending',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      });
+      guard();
+      // A post-transaction server read proves receipt; cache is insufficient.
+      final accepted = await submissionRef.get(online);
+      guard();
+      final data = accepted.data();
+      if (data == null || data['studentId'] != uid) {
+        throw const SendFailure('permission-denied');
+      }
+      verifyAcceptedAnswers(entry.answers, data['answers']);
+      final result = await _db.collection('attempts').doc(entry.id).get(online);
+      guard();
+      return SendReceipt(
+        result: result.exists ? _result(result.id, result.data()!) : null,
+      );
+    } on FirebaseException catch (e) {
+      throw SendFailure(e.code);
+    }
   }
 
   // Only the authenticated teacher can read keys and create graded records.
