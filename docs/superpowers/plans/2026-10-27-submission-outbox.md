@@ -44,4 +44,4 @@
 
 ### Task 4: Review and delivery
 - [x] Fresh independent whole-change review against approved spec; reproduce important findings with failing tests, fix, rerun suite.
-- [ ] Update design status/user docs and validation evidence, push feature branch and open draft PR. Do not merge or run Actions.
+- [x] Update design status/user docs and validation evidence, push feature branch and open draft PR. Do not merge or run Actions.
