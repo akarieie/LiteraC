@@ -7,6 +7,8 @@ import 'account_screen.dart';
 import 'design.dart';
 import 'local_work.dart';
 import 'work_models.dart';
+import 'downloads_screen.dart';
+import 'offline_library.dart';
 
 void message(BuildContext context, Object text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text')));
@@ -188,6 +190,44 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  final _downloading = <String>{};
+
+  Future<void> _openDownloads() async {
+    if (_loggingOut) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            DownloadsScreen(repository: widget.repository, user: user),
+      ),
+    );
+  }
+
+  Future<void> _download(ReadingTask task) async {
+    if (_downloading.contains(task.id)) return;
+    setState(() => _downloading.add(task.id));
+    try {
+      final library = libraryFor(widget.repository, user);
+      final bundle = await widget.repository.fetchDownload(task.id);
+      await library.save(bundle, replaceContent: true);
+      if (mounted) {
+        message(
+          context,
+          'Downloaded. Open Downloads to read without a connection.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        message(
+          context,
+          'Download not confirmed. Check your connection, activity access and device storage.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloading.remove(task.id));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: _allowExit,
@@ -235,6 +275,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          if (!teacher)
+            IconButton(
+              tooltip: 'Downloads',
+              onPressed: _loggingOut ? null : _openDownloads,
+              icon: const Icon(Icons.download_for_offline_outlined),
+            ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: loading || _loggingOut ? null : refresh,
@@ -268,6 +314,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   'DEMO • Sample data • No student records are uploaded',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, color: Color(0xFF785A21)),
+                ),
+              ),
+            if (widget.repository.offlineProfileVerifiedAt != null)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Offline session • Profile last verified ${savedTime(widget.repository.offlineProfileVerifiedAt!)}. Open Downloads for saved activities. Online access changes cannot be checked while disconnected.',
                 ),
               ),
             if (_loggingOut) const LinearProgressIndicator(),
@@ -523,7 +576,17 @@ class _HomeScreenState extends State<HomeScreen> {
           subtitle: Text(
             'Grade ${t.material.grade} • $status${_startedTasks.contains(t.id) && !completed(t) && !t.submitted ? " • Resume available" : ""}${t.dueAt == null ? "" : "\nDue ${calendarDate(t.dueAt!)}"}',
           ),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: IconButton(
+            tooltip: _downloading.contains(t.id)
+                ? 'Downloading…'
+                : 'Download for offline',
+            icon: Icon(
+              _downloading.contains(t.id)
+                  ? Icons.hourglass_top
+                  : Icons.download_outlined,
+            ),
+            onPressed: _downloading.contains(t.id) ? null : () => _download(t),
+          ),
           onTap: () async {
             if (completed(t)) {
               final r = results.firstWhere(
@@ -848,9 +911,13 @@ class ReadingScreen extends StatefulWidget {
     super.key,
     required this.task,
     required this.repository,
+    this.allowQuiz = true,
+    this.offlineNotice,
   });
   final ReadingTask task;
   final ReadingRepository repository;
+  final bool allowQuiz;
+  final String? offlineNotice;
   @override
   State<ReadingScreen> createState() => _ReadingScreenState();
 }
@@ -971,6 +1038,10 @@ class _ReadingScreenState extends State<ReadingScreen>
               controller: _scroll,
               padding: const EdgeInsets.all(24),
               children: [
+                if (widget.offlineNotice != null) ...[
+                  Text(widget.offlineNotice!),
+                  const SizedBox(height: 12),
+                ],
                 Text(
                   'GRADE ${m.grade} • READING PRACTICE',
                   style: Theme.of(context).textTheme.labelLarge,
@@ -1021,6 +1092,10 @@ class _ReadingScreenState extends State<ReadingScreen>
                   ),
                 ],
                 const SizedBox(height: 24),
+                if (!widget.allowQuiz)
+                  const Text(
+                    'This saved activity was already submitted. Refresh the download while online for the latest result.',
+                  ),
                 FilledButton(
                   onPressed: () async {
                     await _persistReading();
@@ -1033,6 +1108,7 @@ class _ReadingScreenState extends State<ReadingScreen>
                         builder: (_) => QuizScreen(
                           task: widget.task,
                           repository: widget.repository,
+                          readOnly: !widget.allowQuiz,
                         ),
                       ),
                     );
@@ -1040,7 +1116,11 @@ class _ReadingScreenState extends State<ReadingScreen>
                       Navigator.pop(context);
                     }
                   },
-                  child: const Text('Check my understanding'),
+                  child: Text(
+                    widget.allowQuiz
+                        ? 'Check my understanding'
+                        : 'Review saved questions',
+                  ),
                 ),
               ],
             ),
@@ -1049,9 +1129,15 @@ class _ReadingScreenState extends State<ReadingScreen>
 }
 
 class QuizScreen extends StatefulWidget {
-  const QuizScreen({super.key, required this.task, required this.repository});
+  const QuizScreen({
+    super.key,
+    required this.task,
+    required this.repository,
+    this.readOnly = false,
+  });
   final ReadingTask task;
   final ReadingRepository repository;
+  final bool readOnly;
   @override
   State<QuizScreen> createState() => _QuizScreenState();
 }
@@ -1104,7 +1190,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _persistQuiz() async {
-    if (_work == null || _loadingDraft || _closingDraft) {
+    if (widget.readOnly || _work == null || _loadingDraft || _closingDraft) {
       return;
     }
     final revision = _revision;
@@ -1125,6 +1211,28 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         setState(
           () => _draftStatus =
               'Could not save this draft. Keep the quiz open or submit while online.',
+        );
+      }
+    }
+  }
+
+  Future<void> _cacheDownloadReceipt(ReadingResult? result) async {
+    final session = widget.repository.downloadedWork;
+    if (session == null) return;
+    try {
+      if (await session.read('downloads', widget.task.id) == null) return;
+      final library = DownloadLibrary(
+        session: session,
+        studentId: widget.task.studentId,
+        isActive: () =>
+            widget.repository.downloadedWork?.scope == session.scope,
+      );
+      await library.recordReceipt(widget.task.id, result);
+    } catch (_) {
+      if (mounted) {
+        message(
+          context,
+          'Submission received, but the saved download could not be updated. Refresh it online before relying on its saved status.',
         );
       }
     }
@@ -1153,7 +1261,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   }
 
   Future<void> submit() async {
-    if (busy || _loadingDraft) {
+    if (widget.readOnly || busy || _loadingDraft) {
       return;
     }
     if (answers.contains(-1)) {
@@ -1168,6 +1276,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         answers,
         submissionId,
       );
+      await _cacheDownloadReceipt(result);
       await _clearAcceptedDraft();
       if (!mounted) {
         return;
@@ -1180,6 +1289,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         Navigator.pop(context, true);
       }
     } on SubmissionPending {
+      await _cacheDownloadReceipt(null);
       await _clearAcceptedDraft();
       if (!mounted) {
         return;
@@ -1229,8 +1339,10 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
               children: [
                 Text(_draftStatus),
                 const SizedBox(height: 8),
-                const Text(
-                  'You can return to the passage. Submit only when you are ready; grading requires a connection.',
+                Text(
+                  widget.readOnly
+                      ? 'Saved questions only. This activity has already been submitted.'
+                      : 'You can return to the passage. Submit only when you are ready; grading requires a connection.',
                 ),
                 ...widget.task.material.questions.indexed.map(
                   (entry) => Card(
@@ -1256,7 +1368,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                                   alignment: Alignment.centerLeft,
                                   minimumSize: const Size(double.infinity, 48),
                                 ),
-                                onPressed: busy
+                                onPressed: busy || widget.readOnly
                                     ? null
                                     : () {
                                         setState(() {
@@ -1280,12 +1392,13 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: busy ? null : submit,
-                  child: Text(
-                    busy ? 'Confirming submission…' : 'Submit answers',
+                if (!widget.readOnly)
+                  FilledButton(
+                    onPressed: busy ? null : submit,
+                    child: Text(
+                      busy ? 'Confirming submission…' : 'Submit answers',
+                    ),
                   ),
-                ),
               ],
             ),
     ),
@@ -1293,14 +1406,19 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
 }
 
 class ResultScreen extends StatelessWidget {
-  const ResultScreen({super.key, required this.result});
+  const ResultScreen({super.key, required this.result, this.savedAt});
   final ReadingResult result;
+  final DateTime? savedAt;
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Your reading result')),
     body: ListView(
       padding: const EdgeInsets.all(24),
       children: [
+        if (savedAt != null)
+          Text(
+            'Saved result • ${savedTime(savedAt!)}. This copy may be outdated. Refresh the download online for updates.',
+          ),
         const Icon(Icons.task_alt, size: 56, color: Color(0xFF205B52)),
         const SizedBox(height: 16),
         Text(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -5,12 +6,25 @@ import 'grading.dart';
 import 'domain.dart';
 import 'auth.dart';
 import 'local_work.dart';
+import 'offline_models.dart';
+import 'offline_session.dart';
+import 'sqlite_work_store.dart';
 
 class FirebaseReadingRepository implements ReadingRepository {
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
   ReaderUser? _user;
   final WorkStore _work = FileWorkStore();
+  final WorkStore _downloads = SqliteWorkStore();
+  DateTime? _offlineVerifiedAt;
+  static const _project = String.fromEnvironment('FIREBASE_PROJECT_ID');
+  @override
+  WorkSession? get downloadedWork =>
+      _user == null || _auth.currentUser?.uid != _user!.id
+      ? null
+      : _downloads.forAccount(offlineScope(_project, _user!.id));
+  @override
+  DateTime? get offlineProfileVerifiedAt => _offlineVerifiedAt;
   @override
   bool get isDemo => false;
   @override
@@ -22,22 +36,91 @@ class FirebaseReadingRepository implements ReadingRepository {
   @override
   Future<ReaderUser?> currentUser() async {
     final authUser = await _auth.authStateChanges().first;
-    if (authUser == null) {
-      return null;
-    }
-    final doc = await _db.collection('users').doc(authUser.uid).get();
-    final m = doc.data();
-    if (m == null ||
-        !['student', 'teacher'].contains(m['role']) ||
-        m['displayName'] is! String) {
-      throw const AuthenticationFailure('account-not-provisioned');
-    }
-    return _user = ReaderUser(
-      authUser.uid,
-      m['displayName'] as String,
-      m['role'] == 'teacher' ? UserRole.teacher : UserRole.student,
-      email: authUser.email ?? '',
+    _user = null;
+    _offlineVerifiedAt = null;
+    if (authUser == null) return null;
+    final session = _downloads.forAccount(offlineScope(_project, authUser.uid));
+    final loaded = await resolveOfflineProfile(
+      uid: authUser.uid,
+      isCurrentSession: () => _auth.currentUser?.uid == authUser.uid,
+      readCached: () => session.read('profiles', authUser.uid),
+      writeCached: (data) => session.write('profiles', authUser.uid, data),
+      verifyOnline: () async {
+        try {
+          final doc = await _db
+              .collection('users')
+              .doc(authUser.uid)
+              .get(const GetOptions(source: Source.server))
+              .timeout(const Duration(seconds: 8));
+          final m = doc.data();
+          if (m == null ||
+              !['student', 'teacher'].contains(m['role']) ||
+              m['displayName'] is! String) {
+            throw const AuthenticationFailure('account-not-provisioned');
+          }
+          return ReaderUser(
+            authUser.uid,
+            m['displayName'] as String,
+            m['role'] == 'teacher' ? UserRole.teacher : UserRole.student,
+            email: authUser.email ?? '',
+          );
+        } on FirebaseException catch (e) {
+          throw AuthenticationFailure(e.code);
+        } on TimeoutException {
+          throw const AuthenticationFailure('deadline-exceeded');
+        }
+      },
     );
+    _offlineVerifiedAt = loaded.fromCache ? loaded.profile.verifiedAt : null;
+    return _user = loaded.profile.user;
+  }
+
+  @override
+  Future<OfflineDownload> fetchDownload(String assignmentId) async {
+    final user = _user;
+    if (user == null || user.role != UserRole.student) {
+      throw const AuthenticationFailure('invalid-credential');
+    }
+    const online = GetOptions(source: Source.server);
+    final assignment = await _db
+        .collection('assignments')
+        .doc(assignmentId)
+        .get(online);
+    final m = assignment.data();
+    if (m == null || m['studentId'] != user.id) {
+      throw StateError('This activity is no longer available.');
+    }
+    final submission = await _db
+        .collection('submissions')
+        .doc(assignmentId)
+        .get(online);
+    final result = await _db
+        .collection('attempts')
+        .doc(assignmentId)
+        .get(online);
+    if (_user?.id != user.id || _auth.currentUser?.uid != user.id) {
+      throw const AuthenticationFailure('invalid-credential');
+    }
+    final bundle = OfflineDownload(
+      task: ReadingTask(
+        assignmentId,
+        _material(
+          m['materialId'] as String,
+          Map<String, dynamic>.from(m['material'] as Map),
+        ),
+        user.id,
+        classId: m['classId'] as String? ?? '',
+        submitted: submission.exists || result.exists,
+        dueAt: m['dueAtMs'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(
+                (m['dueAtMs'] as num).toInt(),
+              ),
+      ),
+      result: result.exists ? _result(result.id, result.data()!) : null,
+      savedAt: DateTime.now(),
+    );
+    return decodeDownload(encodeDownload(bundle));
   }
 
   @override
@@ -153,8 +236,9 @@ class FirebaseReadingRepository implements ReadingRepository {
 
   @override
   Future<void> signOut() async {
-    _user = null;
     await _auth.signOut();
+    _user = null;
+    _offlineVerifiedAt = null;
   }
 
   ReadingMaterial _material(String id, Map<String, dynamic> m) =>

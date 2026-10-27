@@ -101,9 +101,23 @@ class ClassRoom {
   String studentName(String id) => studentNames[id] ?? id;
 }
 
+class OfflineDownload {
+  const OfflineDownload({
+    required this.task,
+    required this.savedAt,
+    this.result,
+  });
+  final ReadingTask task;
+  final ReadingResult? result;
+  final DateTime savedAt;
+}
+
 abstract class ReadingRepository {
   bool get isDemo;
   WorkSession? get localWork;
+  WorkSession? get downloadedWork;
+  DateTime? get offlineProfileVerifiedAt;
+  Future<OfflineDownload> fetchDownload(String assignmentId);
   Future<ReaderUser?> currentUser();
   Future<ReaderUser> signIn(String email, String password);
   Future<ReaderUser> signUp(
