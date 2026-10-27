@@ -103,8 +103,17 @@ void main() {
     await tester.scrollUntilVisible(find.text('Submit answers'), 200);
     await tester.tap(find.text('Submit answers'));
     await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Submission queue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View result'));
+    await tester.pumpAndSettle();
     expect(find.text('5 / 5'), findsOneWidget);
     expect(find.text('Let’s review'), findsOneWidget);
     expect(find.byType(MaterialApp), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 }

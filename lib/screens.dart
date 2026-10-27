@@ -9,6 +9,9 @@ import 'local_work.dart';
 import 'work_models.dart';
 import 'downloads_screen.dart';
 import 'offline_library.dart';
+import 'outbox_scope.dart';
+import 'outbox_screen.dart';
+import 'submission_outbox.dart';
 
 void message(BuildContext context, Object text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text')));
@@ -22,7 +25,17 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  SubmissionOutbox? _outbox;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _outbox?.start();
+    } else {
+      _outbox?.pause();
+    }
+  }
+
   int tab = 0;
   late ReaderUser user = widget.user;
   bool _loggingOut = false;
@@ -33,6 +46,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final materialSearch = TextEditingController();
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    detachOutbox(widget.repository, _outbox);
     materialSearch.dispose();
     super.dispose();
   }
@@ -49,6 +64,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _outbox = attachOutbox(widget.repository, user);
+    _outbox?.start();
     refresh();
   }
 
@@ -150,6 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     setState(() => _loggingOut = true);
     try {
+      _outbox?.pause();
       await widget.repository.signOut();
       if (!mounted) {
         return;
@@ -162,6 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       if (mounted) {
         setState(() => _loggingOut = false);
+        _outbox?.start();
         message(context, 'Could not log out. Please try again.');
       }
     }
@@ -275,6 +295,22 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          if (!teacher && _outbox != null)
+            IconButton(
+              tooltip: 'Submission queue',
+              icon: const Icon(Icons.cloud_upload_outlined),
+              onPressed: _loggingOut
+                  ? null
+                  : () => Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OutboxScreen(
+                          repository: widget.repository,
+                          outbox: _outbox!,
+                        ),
+                      ),
+                    ),
+            ),
           if (!teacher)
             IconButton(
               tooltip: 'Downloads',
@@ -1143,6 +1179,8 @@ class QuizScreen extends StatefulWidget {
 }
 
 class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
+  bool _queued = false;
+  bool get _locked => widget.readOnly || _queued;
   late final List<int> answers;
   late String submissionId;
   bool busy = false, _loadingDraft = true, _closingDraft = false;
@@ -1160,6 +1198,19 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
 
   Future<void> _restoreQuiz() async {
     try {
+      final queued = await outboxFor(widget.repository)?.read(widget.task.id);
+      if (queued != null) {
+        if (!mounted) return;
+        setState(() {
+          _queued = true;
+          answers.setAll(0, queued.answers);
+          submissionId = queued.localId;
+          _draftStatus =
+              '${queued.label}. Answers are locked; open Submission queue for details.';
+          _loadingDraft = false;
+        });
+        return;
+      }
       final draft = QuizWork.restore(
         await _work?.read('quiz', widget.task.id),
         widget.task,
@@ -1182,15 +1233,16 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
       if (mounted) {
         setState(() {
           _loadingDraft = false;
+          _queued = outboxFor(widget.repository) != null;
           _draftStatus =
-              'Could not restore saved answers. Review this quiz before submitting.';
+              'Could not check saved submission status. Reopen this quiz before submitting.';
         });
       }
     }
   }
 
   Future<void> _persistQuiz() async {
-    if (widget.readOnly || _work == null || _loadingDraft || _closingDraft) {
+    if (_locked || _work == null || _loadingDraft || _closingDraft) {
       return;
     }
     final revision = _revision;
@@ -1261,7 +1313,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   }
 
   Future<void> submit() async {
-    if (widget.readOnly || busy || _loadingDraft) {
+    if (_locked || busy || _loadingDraft) {
       return;
     }
     if (answers.contains(-1)) {
@@ -1271,6 +1323,34 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
     setState(() => busy = true);
     try {
       await _persistQuiz();
+      final box = outboxFor(widget.repository);
+      if (box != null) {
+        OutboxEntry queued;
+        try {
+          queued = await box.enqueue(widget.task, answers, submissionId);
+        } catch (_) {
+          if (mounted) {
+            message(
+              context,
+              'Submission was not saved. Keep this quiz open, check device storage and retry saving. Your answers remain editable.',
+            );
+          }
+          return;
+        }
+        if (!mounted) return;
+        setState(() {
+          _queued = true;
+          answers.setAll(0, queued.answers);
+          _draftStatus =
+              'Waiting to send. Answers are saved on this device and locked.';
+        });
+        unawaited(box.sync());
+        message(
+          context,
+          'Answers saved on this device. Open Submission queue to check receipt.',
+        );
+        return;
+      }
       final result = await widget.repository.submit(
         widget.task,
         answers,
@@ -1368,7 +1448,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                                   alignment: Alignment.centerLeft,
                                   minimumSize: const Size(double.infinity, 48),
                                 ),
-                                onPressed: busy || widget.readOnly
+                                onPressed: busy || _locked
                                     ? null
                                     : () {
                                         setState(() {
@@ -1392,7 +1472,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: 20),
-                if (!widget.readOnly)
+                if (!_locked)
                   FilledButton(
                     onPressed: busy ? null : submit,
                     child: Text(

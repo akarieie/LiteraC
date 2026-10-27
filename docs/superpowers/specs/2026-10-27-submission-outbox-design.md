@@ -1,6 +1,6 @@
 # Reliable offline submissions
 
-Status: proposed for approval. Approach selected by user: automatic retry while the app is open plus Sync now.
+Status: approved by user on 27 October 2026; implemented and locally verified; device acceptance pending. Approach selected by user: automatic retry while the app is open plus Sync now.
 
 ## Intent and scope
 Students finish downloaded comprehension quizzes without internet, explicitly submit once, and retain their completed answers through restart until a server receipt is verified. Keep Flutter, SQLite, Firebase Auth, Firestore Spark and teacher-device grading. No audio, closed-app background work, automatic upgrades, or new paid service.

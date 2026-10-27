@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'local_work.dart';
 import 'offline_models.dart';
+import 'submission_outbox.dart';
 
 /// Used only for complete offline downloads and verified profile snapshots.
 /// Reading and quiz drafts continue to use their existing WorkStore.
@@ -51,6 +52,11 @@ class SqliteWorkStore extends WorkStore {
       final d = decodeDownload(data);
       if (d.task.studentId != uid || d.task.id != id) {
         throw const FormatException('Download account does not match.');
+      }
+    } else if (kind == 'outbox') {
+      final item = OutboxEntry.fromMap(data);
+      if (item.id != id || item.bundle.task.studentId != uid) {
+        throw const FormatException('Queue account does not match.');
       }
     } else if (kind == 'profiles' && id == uid) {
       decodeOfflineProfile(data, uid);
@@ -103,6 +109,26 @@ class SqliteWorkStore extends WorkStore {
     _validate(scope, kind, id, snapshot);
     final db = await _database();
     await db.transaction((tx) async {
+      if (kind == 'outbox') {
+        final previous = await tx.query(
+          'offline_records',
+          where: 'scope = ? AND kind = ? AND id = ?',
+          whereArgs: [scope, kind, id],
+        );
+        if (previous.isNotEmpty) {
+          final old = OutboxEntry.fromMap(
+            _decode(scope, kind, previous.single),
+          );
+          final next = OutboxEntry.fromMap(snapshot);
+          if (old.localId != next.localId ||
+              old.completedAt != next.completedAt ||
+              jsonEncode(old.answers) != jsonEncode(next.answers) ||
+              downloadSignature(old.bundle) != downloadSignature(next.bundle) ||
+              (old.received && !next.received)) {
+            throw StateError('Queued answers cannot be replaced.');
+          }
+        }
+      }
       await tx.insert('offline_records', {
         'scope': scope,
         'kind': kind,

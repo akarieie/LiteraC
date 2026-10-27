@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:reading_practice/submission_outbox.dart';
 import 'dart:ffi';
 import 'package:sqlite3/open.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,46 @@ void main() {
   tearDown(() async {
     await store.close();
     await folder.delete(recursive: true);
+  });
+
+  test('queued first answers survive restart and download removal', () async {
+    final session = store.forAccount(scope);
+    final entry = OutboxEntry.create(
+      download().task,
+      [0],
+      'first',
+      DateTime.utc(2026),
+    );
+    await store.write(scope, 'outbox', 'assignment', entry.toMap());
+    final other = OutboxEntry.create(
+      download().task,
+      [1],
+      'second',
+      DateTime.utc(2026),
+    );
+    await expectLater(
+      store.write(scope, 'outbox', 'assignment', other.toMap()),
+      throwsStateError,
+    );
+    await store.write(
+      scope,
+      'downloads',
+      'assignment',
+      encodeDownload(download()),
+    );
+    await store.remove(scope, 'downloads', 'assignment');
+    await store.close();
+    store = SqliteWorkStore(factory: databaseFactoryFfiNoIsolate, path: path);
+    final restored = OutboxEntry.fromMap(
+      (await store.read(scope, 'outbox', 'assignment'))!,
+    );
+    expect(restored.answers, [0]);
+    expect(restored.localId, 'first');
+    expect(
+      await store.list(offlineScope('project', 'other-student'), 'outbox'),
+      isEmpty,
+    );
+    expect(await session.list('downloads'), isEmpty);
   });
 
   test(
