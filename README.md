@@ -1,4 +1,4 @@
-# Mobile-App — LiteraC
+# LiteraC
 
 Flutter Android starter with student and teacher experiences, sample-data mode, Firebase backend, tests, and GitHub Actions. **This implements the login and core reading workflows, not the complete specification.** App name: LiteraC.
 
