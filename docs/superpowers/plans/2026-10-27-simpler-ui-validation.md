@@ -12,7 +12,7 @@ Before the pause: Flutter3.38.5 / Dart3.10.4; **112/112 full-suite tests passed*
 
 Actual Flutter frames were generated at390×844 using loaded Roboto and MaterialIcons fonts. Student, teacher/materials, downloads and submissions were visually inspected. Render checks also passed at320px with200% text. These are local widget renders, not phone screenshots. An initial fontless Ahem capture and a stalled render attempt were discarded and corrected; only the successful corrected capture is evidence.
 
-The source files survived workspace cleanup during the pause, but temporary git metadata and the Flutter runtime did not. The source snapshot was recovered without code edits; the pinned runtime has been restored. Fresh Dart analysis reports no issues and formatting checks44 files with0 changes; the fresh full-suite run is awaiting Flutter tool bootstrap. Publication uses an explicit reviewed-path list on main80e6bc296f3a444c18241f8a99c50b44f3458354, preserving all unrelated repository files. Main includes the user-merged PR12. The same repository ID1424113216 is now named akarieie/LiteraC.
+The source files survived workspace cleanup during the pause, but temporary git metadata and the Flutter runtime did not. The source snapshot was recovered without code edits; the pinned runtime has been restored. Fresh verification after restoring the runtime completed:112/112 tests pass, analysis reports no issues and formatting checks44 files with0 changes. Publication uses an explicit reviewed-path list on main80e6bc296f3a444c18241f8a99c50b44f3458354, preserving all unrelated repository files. Main includes the user-merged PR12. The same repository ID1424113216 is now named akarieie/LiteraC.
 
 ## Limits and rulings
 - Android APK compilation, installation and physical-device/TalkBack testing remain pending. No cloud deployment, live service test or Actions build was performed.
@@ -22,4 +22,6 @@ The source files survived workspace cleanup during the pause, but temporary git 
 - The accepted interactive preview is the approved short design. Fictional preview metrics were not inserted into app records; progress percentages derive from existing evidence.
 - The tab-label finding was treated as an accessibility acceptance issue and verified RED→GREEN. The two copy-only fixes reuse existing workflow tests rather than adding wording-only tests.
 
-Fresh verification and delivery status are recorded below once complete. Phone acceptance steps: docs/SIMPLER_UI.md.
+## Final delivery
+
+Fresh full-suite rerun on28 October: **112/112 pass**. Fresh analysis: **no issues**. Format: **44 files,0 changes**. Draft PR13 is open against main, not merged. All21 uploaded source/document paths were hash-checked against the local files with no mismatch. No GitHub workflow was dispatched. Android compilation and physical-device acceptance remain pending. Phone acceptance steps: docs/SIMPLER_UI.md.
