@@ -11,9 +11,13 @@ import 'offline_session.dart';
 import 'sqlite_work_store.dart';
 import 'submission_outbox.dart';
 import 'submission_transport.dart';
+import 'recording_service.dart';
 
 class FirebaseReadingRepository
-    implements ReadingRepository, QueuedSubmissionSender {
+    implements ReadingRepository, QueuedSubmissionSender, RecordingProvider {
+  FirebaseReadingRepository({this.recordings});
+  @override
+  final RecordingService? recordings;
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
   ReaderUser? _user;

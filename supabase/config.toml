@@ -1,0 +1,6 @@
+project_id = "literac"
+
+[functions.recording-gateway]
+# Firebase tokens are verified by the function with Google signing keys.
+# Supabase's legacy JWT gateway verifier cannot perform that verification.
+verify_jwt = false

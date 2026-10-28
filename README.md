@@ -1,5 +1,7 @@
 # LiteraC
 
+Recording infrastructure is prepared separately from the upcoming recording UI. See [private audio setup, quotas and retention](docs/RECORDINGS.md) for the required Supabase deployment, Firebase claim provisioning and live checks. Builds remain manual.
+
 Flutter Android starter with student and teacher experiences, sample-data mode, Firebase backend, tests, and GitHub Actions. **This implements the login and core reading workflows, not the complete specification.** App name: LiteraC.
 
 ## Run the sample-data app

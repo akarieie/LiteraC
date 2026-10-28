@@ -3,5 +3,7 @@
   "FIREBASE_PROJECT_ID": "reading-1eb24",
   "FIREBASE_API_KEY": "AIzaSyAljzJ4QGhYOyzZOJ1ds2xhJjEkBx5_c2c",
   "FIREBASE_APP_ID": "1:969155961120:android:5f9e4721c77ecd10cf7745",
-  "FIREBASE_SENDER_ID": "969155961120"
+  "FIREBASE_SENDER_ID": "969155961120",
+  "SUPABASE_URL": "https://ynmcptplhzfvcwtgabrl.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Dv98W_FG5R6NxHhSFDukCA__UjBD_mp"
 }

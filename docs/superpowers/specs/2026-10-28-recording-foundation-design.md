@@ -1,0 +1,23 @@
+# Recording upload foundation
+
+Implements the upload foundation authorized in chat on 28 October 2026. Flutter/Firebase remain the existing app and identity store; Supabase stores private final audio. Student recording controls, attempt-start counting, teacher playback UI and teacher-approved retakes are the next milestone. This foundation must not claim to prove independent reading.
+
+## Architecture and choices
+
+Use a Supabase Edge Function as the only audio gateway, with a private bucket and restrictive policies denying direct client access. Compared with client uploads plus RLS, the gateway can check the existing Firestore assignment and serialize quota reservations without copying classroom membership into Postgres. Firebase Functions would require changing the existing Spark deployment model and is excluded. The gateway approach follows the server-side access controls approved in chat; the implementation choice is the builder's.
+
+Verify Firebase RS256 signatures, issuer, audience, expiry, issued-at, subject and authenticated custom claim. Read the current profile and assignment from Firestore using the caller's token so existing Security Rules remain effective. School roles stay in Firestore; the JWT `role=authenticated` is a database access role, not student/teacher. Provide an explicit local Firebase Admin command for provisioning this claim without deploying Firebase Functions. New accounts require that command before recording access; automate provisioning in a later milestone.
+
+Only the assigned student uploads; only that student or assigned teacher can fetch metadata/audio. Derive ownership from Firestore, never client-supplied teacher IDs. Stream-limit incoming bodies to 2,000,000 bytes. Inspect unfragmented audio-only MP4 metadata; reject video, malformed/fragmented/zero/over-180-second containers. This checks container structure and declared duration, not speaker identity or authenticity. Future recorder uses mono AAC-LC, M4A/audio/mp4. Validate required sample tables, chunk offsets, decoder sample rate/frame count and the sample timeline so shortened duration headers or compressed timestamps cannot hide a longer ordinary AAC stream.
+
+Use one immutable final recording per assignment in this milestone. SHA-256 and exact byte length identify retries. The gateway uploads with overwrite disabled; lost upload receipts reconcile by comparing the stored bytes before accepting. Database leases exclude overlapping uploads/cleanup. A retry cannot replace a final or deleted recording. This is final-file idempotency, not recording-take history.
+
+Postgres atomically reserves actual bytes against a project budget of 1,000,000,000 bytes; warn at 70%, urgent at 85%, block new bytes above 90%. Reservations count until confirmed Storage deletion. Metadata survives deletion. Accepted recordings expire 30 days after the first server receipt, regardless of review; metadata warns during the final seven days. Failed reservations become cleanup-eligible after 24 hours. Cleanup uses up to ten workers per 20-file batch, rotates failed leases behind fresh eligible work, and takes a lease before deleting via the Storage API, and releases quota only after confirmed deletion. Schedule cleanup hourly using Supabase Cron plus Vault; deployment/runbook must explicitly test this, not imply it is already active.
+
+Meter gateway downloads conservatively at twice file size against a separate 1,000,000,000-byte monthly application budget and block above 90%. These counters cover this gateway only, not every provider metric or other organization activity. Monitor Supabase Storage, database, egress and function usage in the dashboard. Stay on Free; quota exhaustion fails closed and preserves local work. No billing plan upgrades, GitHub run dispatch or cloud deployment.
+
+Initialize Supabase only for connected builds with configured public URL/key. Supply the current Firebase token dynamically; do not persist a second login or put administrator keys in the app. A Supabase setup failure must not prevent existing reading/login/offline use. No audio network request at startup. Add a typed gateway client for the next UI milestone; no microphone permission yet.
+
+## Validation
+
+Execute real Postgres SQL through PGlite with mocked Supabase storage schema/roles, real JWT signature verification with generated RSA keys, gateway request tests with injected external I/O, binary MP4 validation tests, claim-command tests with an in-memory Admin boundary, and Flutter client/session regression tests. Explicitly distinguish these from hosted RLS, Cron, live Firebase/Supabase, Android compilation and phone acceptance.

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'demo_repository.dart';
 import 'firebase_repository.dart';
 import 'domain.dart';
 import 'login_screen.dart';
 import 'design.dart';
+import 'recording_bootstrap.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +24,9 @@ Future<void> main() async {
           projectId: String.fromEnvironment('FIREBASE_PROJECT_ID'),
         ),
       );
-      repository = FirebaseReadingRepository();
+      repository = FirebaseReadingRepository(
+        recordings: await initializeRecordings(FirebaseAuth.instance),
+      );
     } catch (_) {
       runApp(
         const MaterialApp(
