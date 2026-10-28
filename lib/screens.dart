@@ -4,13 +4,13 @@ import 'domain.dart';
 import 'practice.dart';
 import 'core_widgets.dart';
 import 'account_screen.dart';
-import 'design.dart';
 import 'local_work.dart';
 import 'work_models.dart';
 import 'downloads_screen.dart';
 import 'offline_library.dart';
 import 'outbox_scope.dart';
-import 'outbox_screen.dart';
+import 'saved_work_screen.dart';
+import 'ui_details.dart';
 import 'submission_outbox.dart';
 
 void message(BuildContext context, Object text) {
@@ -212,17 +212,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   final _downloading = <String>{};
 
-  Future<void> _openDownloads() async {
-    if (_loggingOut) return;
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            DownloadsScreen(repository: widget.repository, user: user),
-      ),
-    );
-  }
-
   Future<void> _download(ReadingTask task) async {
     if (_downloading.contains(task.id)) return;
     setState(() => _downloading.add(task.id));
@@ -231,10 +220,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final bundle = await widget.repository.fetchDownload(task.id);
       await library.save(bundle, replaceContent: true);
       if (mounted) {
-        message(
-          context,
-          'Downloaded. Open Downloads to read without a connection.',
-        );
+        message(context, 'Saved offline. Open Saved work.');
       }
     } catch (_) {
       if (mounted) {
@@ -281,7 +267,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                   ),
                   Text(
-                    teacher ? 'Teacher workspace' : 'Student workspace',
+                    teacher ? 'Teacher' : 'Student',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -295,42 +281,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ],
         ),
         actions: [
-          if (!teacher && _outbox != null)
-            IconButton(
-              tooltip: 'Submission queue',
-              icon: const Icon(Icons.cloud_upload_outlined),
-              onPressed: _loggingOut
-                  ? null
-                  : () => Navigator.push<void>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => OutboxScreen(
-                          repository: widget.repository,
-                          outbox: _outbox!,
-                        ),
-                      ),
-                    ),
-            ),
-          if (!teacher)
-            IconButton(
-              tooltip: 'Downloads',
-              onPressed: _loggingOut ? null : _openDownloads,
-              icon: const Icon(Icons.download_for_offline_outlined),
-            ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: loading || _loggingOut ? null : refresh,
-            icon: const Icon(Icons.refresh_rounded, size: 22),
-          ),
           IconButton(
             tooltip: 'Account',
             onPressed: _loggingOut ? null : _openAccount,
             icon: const Icon(Icons.account_circle_outlined),
-          ),
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: _loggingOut ? null : _logout,
-            icon: const Icon(Icons.logout_rounded, size: 21),
           ),
         ],
       ),
@@ -347,7 +301,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   vertical: 8,
                 ),
                 child: const Text(
-                  'DEMO • Sample data • No student records are uploaded',
+                  'Demo · Sample data',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, color: Color(0xFF785A21)),
                 ),
@@ -355,13 +309,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (widget.repository.offlineProfileVerifiedAt != null)
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(
-                  'Offline session • Profile last verified ${savedTime(widget.repository.offlineProfileVerifiedAt!)}. Open Downloads for saved activities. Online access changes cannot be checked while disconnected.',
+                child: DetailNotice(
+                  label:
+                      'Offline · Verified ${savedTime(widget.repository.offlineProfileVerifiedAt!)}',
+                  details:
+                      'Open Saved work for downloaded activities. This profile was last verified at ${savedTime(widget.repository.offlineProfileVerifiedAt!)}. Access changes cannot be checked offline.',
                 ),
               ),
             if (_loggingOut) const LinearProgressIndicator(),
             Expanded(
-              child: loading
+              child: !teacher && tab == 1
+                  ? SavedWorkScreen(repository: widget.repository, user: user)
+                  : loading
                   ? const Center(child: CircularProgressIndicator())
                   : error != null
                   ? Center(
@@ -405,19 +364,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         destinations: teacher
             ? const [
                 NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined),
-                  selectedIcon: Icon(Icons.grid_view_rounded),
-                  label: 'Overview',
+                  icon: Icon(Icons.groups_outlined),
+                  selectedIcon: Icon(Icons.groups),
+                  label: 'Classes',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.library_books_outlined),
                   selectedIcon: Icon(Icons.library_books),
                   label: 'Materials',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.groups_outlined),
-                  selectedIcon: Icon(Icons.groups),
-                  label: 'Classes',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.insights_outlined),
@@ -427,14 +381,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ]
             : const [
                 NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Home',
+                  icon: Icon(Icons.menu_book_outlined),
+                  selectedIcon: Icon(Icons.menu_book),
+                  label: 'Reading',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.menu_book_outlined),
-                  selectedIcon: Icon(Icons.menu_book_rounded),
-                  label: 'Reading',
+                  icon: Icon(Icons.download_outlined),
+                  selectedIcon: Icon(Icons.download),
+                  label: 'Saved work',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.insights_outlined),
@@ -445,134 +399,118 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     ),
   );
-  Widget heading(String title, String subtitle) => Padding(
+  Widget heading(String title) => Padding(
     padding: const EdgeInsets.only(bottom: 20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 8),
-        Text(subtitle),
-      ],
-    ),
-  );
-  Widget stat(String title, String value) => Card(
-    child: ListTile(
-      title: Text(title),
-      trailing: Text(value, style: Theme.of(context).textTheme.titleLarge),
+      children: [Text(title, style: Theme.of(context).textTheme.headlineSmall)],
     ),
   );
   List<Widget> content() {
-    if (teacher) {
-      return teacherContent();
-    }
+    if (teacher) return teacherContent();
     if (tab == 2) {
-      return [
-        heading(
-          'Your reading journey',
-          'First attempts are shown separately from practice completion.',
-        ),
-        CoreProgressPanel(results: results),
-      ];
+      return [heading('Your progress'), CoreProgressPanel(results: results)];
     }
     return [
-      if (tab == 0) ...[
-        WelcomeCard(
-          title: 'Hello, ${user.name}.',
-          subtitle:
-              'A new story. A fresh perspective. Take your next small step today.',
-          label: 'Explore reading',
-          teacher: false,
-          onPressed: () => setState(() => tab = 1),
-        ),
-        const SizedBox(height: 16),
-      ] else
-        heading(
-          'Your reading tasks',
-          'Read at your own pace. Think about what the passage is telling you.',
-        ),
-      if (tab == 0) ...[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: MetricCard(
-                label: 'Activities completed',
-                value: '${results.length}',
-                icon: Icons.task_alt_rounded,
-                color: const Color(0xFF185C50),
+      Text(
+        'Hello, ${user.name}.',
+        style: Theme.of(context).textTheme.headlineMedium,
+      ),
+      const SizedBox(height: 6),
+      const Text('Ready for your next read?'),
+      const SizedBox(height: 22),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              taskFilter == 'All' ? 'Your reading' : taskFilter,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Filter activities',
+            onSelected: (v) => setState(() => taskFilter = v),
+            itemBuilder: (_) =>
+                [
+                      'All',
+                      'To do',
+                      'In progress',
+                      'Awaiting grading',
+                      'Overdue',
+                      'Completed',
+                    ]
+                    .map(
+                      (v) => CheckedPopupMenuItem(
+                        value: v,
+                        checked: taskFilter == v,
+                        child: Text(v),
+                      ),
+                    )
+                    .toList(),
+            child: const Padding(
+              padding: EdgeInsets.all(12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.filter_list, size: 20),
+                  SizedBox(width: 6),
+                  Text('Filter'),
+                ],
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: MetricCard(
-                label: 'Ready to read',
-                value:
-                    '${tasks.where((t) => !completed(t) && !t.submitted).length}',
-                icon: Icons.menu_book_rounded,
-                color: const Color(0xFF6563A5),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () async {
-            final code = await ask('Join a class', 'Class code');
-            if (code != null) {
-              await action(() async {
-                await widget.repository.requestJoin(code);
-                if (mounted) {
-                  message(
-                    context,
-                    'Request sent. Your teacher must approve it.',
-                  );
-                }
-              });
-            }
-          },
-          icon: const Icon(Icons.group_add_outlined),
-          label: const Text('Join a class'),
-        ),
-        const SizedBox(height: 20),
-      ],
-      if (tab == 1) ...[
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children:
-              [
-                    'All',
-                    'To do',
-                    'In progress',
-                    'Awaiting grading',
-                    'Overdue',
-                    'Completed',
-                  ]
-                  .map(
-                    (filter) => ChoiceChip(
-                      label: Text(filter),
-                      selected: taskFilter == filter,
-                      onSelected: (_) => setState(() => taskFilter = filter),
-                    ),
-                  )
-                  .toList(),
-        ),
-        const SizedBox(height: 12),
-      ],
-      if (tab == 0)
-        heading('Your next chapter', 'Reading selected by your teacher.'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
       ...studentTaskCards(),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(
+        onPressed: () async {
+          final code = await ask('Join class', 'Class code');
+          if (code == null) return;
+          await action(() async {
+            await widget.repository.requestJoin(code);
+            if (mounted) {
+              message(context, 'Request sent. Awaiting teacher approval.');
+            }
+          });
+        },
+        icon: const Icon(Icons.group_add_outlined),
+        label: const Text('Join class'),
+      ),
     ];
+  }
+
+  Future<void> _openTask(ReadingTask task) async {
+    if (completed(task)) {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ResultScreen(
+            result: results.firstWhere(
+              (r) => r.assignmentId == task.id && r.studentId == task.studentId,
+            ),
+          ),
+        ),
+      );
+    } else if (task.submitted) {
+      message(context, 'Awaiting teacher grading.');
+    } else {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              ReadingScreen(task: task, repository: widget.repository),
+        ),
+      );
+    }
+    if (mounted) await refresh();
   }
 
   List<Widget> studentTaskCards() {
     final visible =
         tasks
-            .where(
-              (t) =>
-                  tab != 1 || taskFilter == 'All' || _status(t) == taskFilter,
-            )
+            .where((t) => taskFilter == 'All' || _status(t) == taskFilter)
             .toList()
           ..sort(
             (a, b) => (a.dueAt ?? DateTime(2200)).compareTo(
@@ -581,80 +519,191 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           );
     if (visible.isEmpty) {
       return [
-        const Text('No tasks in this view. Your teacher can assign a passage.'),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 20),
+          child: Text('No activities in this view.'),
+        ),
       ];
     }
-    return visible.map((t) {
-      final status = _status(t);
+    return visible.indexed.map((entry) {
+      final task = entry.$2;
+      final meta =
+          'Grade ${task.material.grade} · ${_status(task)}${task.dueAt == null ? '' : ' · Due ${calendarDate(task.dueAt!)}'}';
+      final menu = PopupMenuButton<String>(
+        key: Key('task-actions-${task.id}'),
+        tooltip: 'Activity options',
+        enabled: !_downloading.contains(task.id),
+        onSelected: (_) => _download(task),
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'download', child: Text('Save offline')),
+        ],
+      );
+      if (entry.$1 == 0) {
+        return Card(
+          color: const Color(0xFFF5DFCF),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(meta, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 12),
+                Text(
+                  task.material.title,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton(
+                          onPressed: () => _openTask(task),
+                          child: Text(
+                            completed(task)
+                                ? 'View result'
+                                : task.submitted
+                                ? 'Status'
+                                : _startedTasks.contains(task.id)
+                                ? 'Continue'
+                                : 'Read',
+                          ),
+                        ),
+                      ),
+                    ),
+                    menu,
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return Card(
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: 12,
+            horizontal: 16,
+            vertical: 10,
           ),
-          leading: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8F0E8),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              completed(t)
-                  ? Icons.check_circle_outline
-                  : Icons.auto_stories_outlined,
-              color: const Color(0xFF185C50),
-            ),
-          ),
-          title: Text(
-            t.material.title,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          subtitle: Text(
-            'Grade ${t.material.grade} • $status${_startedTasks.contains(t.id) && !completed(t) && !t.submitted ? " • Resume available" : ""}${t.dueAt == null ? "" : "\nDue ${calendarDate(t.dueAt!)}"}',
-          ),
-          trailing: IconButton(
-            tooltip: _downloading.contains(t.id)
-                ? 'Downloading…'
-                : 'Download for offline',
-            icon: Icon(
-              _downloading.contains(t.id)
-                  ? Icons.hourglass_top
-                  : Icons.download_outlined,
-            ),
-            onPressed: _downloading.contains(t.id) ? null : () => _download(t),
-          ),
-          onTap: () async {
-            if (completed(t)) {
-              final r = results.firstWhere(
-                (r) => r.assignmentId == t.id && r.studentId == t.studentId,
-              );
-              await Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => ResultScreen(result: r),
-                ),
-              );
-            } else if (t.submitted) {
-              message(
-                context,
-                'Answers saved. Your result will appear after your teacher opens or refreshes their workspace.',
-              );
-            } else {
-              await Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      ReadingScreen(task: t, repository: widget.repository),
-                ),
-              );
-            }
-            if (mounted) {
-              await refresh();
-            }
-          },
+          title: Text(task.material.title),
+          subtitle: Text(meta),
+          trailing: menu,
+          onTap: () => _openTask(task),
         ),
       );
     }).toList();
+  }
+
+  Future<void> _assignClass(ClassRoom room) async {
+    final chosen = await showModalBottomSheet<ReadingMaterial>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        builder: (_, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.all(20),
+          children: [
+            Text(
+              'Choose reading',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            if (materials.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Text('Create a material in Materials first.'),
+              ),
+            ...materials.map(
+              (material) => ListTile(
+                title: Text(material.title),
+                subtitle: Text('Grade ${material.grade}'),
+                onTap: () => Navigator.pop(context, material),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final assigned = await showAssignmentDialog(
+      context,
+      repository: widget.repository,
+      material: chosen,
+      classes: [room],
+    );
+    if (assigned && mounted) await refresh();
+  }
+
+  Future<void> _openClass(ClassRoom room) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .6,
+        minChildSize: .3,
+        builder: (_, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text(room.name, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            Text('${room.students.length} students'),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                _assignClass(room);
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Assign reading'),
+            ),
+            const SizedBox(height: 22),
+            Text('Class code', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            SelectableText(room.code),
+            const SizedBox(height: 22),
+            Text(
+              'Join requests',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            if (!requests.any((r) => r['classId'] == room.id))
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('No requests.'),
+              ),
+            ...requests
+                .where((r) => r['classId'] == room.id)
+                .map(
+                  (r) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(r['name'] ?? 'Student'),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        Navigator.pop(sheetContext);
+                        await action(
+                          () => widget.repository.approveJoin(
+                            room.id,
+                            r['studentId']!,
+                          ),
+                        );
+                      },
+                      child: const Text('Approve'),
+                    ),
+                  ),
+                ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => Navigator.pop(sheetContext),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   List<Widget> teacherContent() {
@@ -667,41 +716,44 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           )
           .toList();
       return [
-        heading(
-          'Reading materials',
-          'Build your library. Preview and assign reading to your class.',
-        ),
-        FilledButton.icon(
-          onPressed: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => MaterialEditor(repository: widget.repository),
-              ),
-            );
-            if (mounted) {
-              await refresh();
-            }
-          },
-          icon: const Icon(Icons.add),
-          label: const Text('Create material'),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () async {
-            await Navigator.push<void>(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    MaterialDraftsScreen(repository: widget.repository),
-              ),
-            );
-            if (mounted) {
-              await refresh();
-            }
-          },
-          icon: const Icon(Icons.drafts_outlined),
-          label: const Text('Saved drafts'),
+        heading('Materials'),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            FilledButton.icon(
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        MaterialEditor(repository: widget.repository),
+                  ),
+                );
+                if (mounted) {
+                  await refresh();
+                }
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('New'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        MaterialDraftsScreen(repository: widget.repository),
+                  ),
+                );
+                if (mounted) {
+                  await refresh();
+                }
+              },
+              icon: const Icon(Icons.drafts_outlined),
+              label: const Text('Drafts'),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         TextField(
@@ -714,8 +766,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
+          isExpanded: true,
           initialValue: materialGrade ?? 0,
-          decoration: const InputDecoration(labelText: 'Filter by grade'),
+          decoration: const InputDecoration(labelText: 'Grade'),
           items: [
             const DropdownMenuItem(value: 0, child: Text('All grades')),
             ...[
@@ -736,9 +789,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           (m) => Card(
             child: ListTile(
               title: Text(m.title),
-              subtitle: Text(
-                'Grade ${m.grade} • ${m.difficulty} • ${m.questions.length} questions',
-              ),
+              subtitle: Text('Grade ${m.grade} · ${m.difficulty}'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () async {
                 await Navigator.push<void>(
@@ -769,12 +820,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ];
     }
-    if (tab == 2) {
+    if (tab == 0) {
       return [
-        heading(
-          'Your classes',
-          'Students request to join; you decide who belongs to your class.',
-        ),
+        heading('Your classes'),
         FilledButton.icon(
           onPressed: () async {
             final name = await ask('Create class', 'Class name');
@@ -785,48 +833,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           icon: const Icon(Icons.add),
           label: const Text('Create class'),
         ),
+        const SizedBox(height: 12),
         ...classes.map(
-          (c) => Card(
+          (room) => Card(
             child: ListTile(
-              title: Text(c.name),
-              subtitle: SelectableText(
-                'Code: ${c.code}\n${c.students.length} students',
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 10,
               ),
+              leading: const Icon(Icons.groups_outlined),
+              title: Text(room.name),
+              subtitle: Text(
+                '${room.students.length} students${requests.any((r) => r['classId'] == room.id) ? ' · Join requests' : ''}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _openClass(room),
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        const Text('Pending join requests'),
-        ...requests.map(
-          (r) => Card(
-            child: ListTile(
-              title: Text(r['name'] ?? r['studentId']!),
-              subtitle: Text(r['classId']!),
-              trailing: TextButton(
-                onPressed: () => action(
-                  () => widget.repository.approveJoin(
-                    r['classId']!,
-                    r['studentId']!,
-                  ),
-                ),
-                child: const Text('Approve'),
-              ),
-            ),
+        if (classes.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Text('No classes yet.'),
           ),
-        ),
-        if (requests.isEmpty) const Text('No requests waiting.'),
       ];
     }
-    if (tab == 3) {
+    if (tab == 2) {
       final ids = {
         ...classes.expand((c) => c.students),
         ...results.map((r) => r.studentId),
       };
       return [
-        heading(
-          'Student progress',
-          'Review recorded scores and teacher-approved next practice.',
-        ),
+        heading('Student progress'),
         if (ids.isEmpty) const Text('Your enrolled students will appear here.'),
         ...ids.map((id) {
           final rooms = classes.where((c) => c.students.contains(id)).toList();
@@ -860,85 +898,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }),
       ];
     }
-    return [
-      WelcomeCard(
-        title: 'Small steps, visible progress.',
-        subtitle:
-            'Welcome, ${user.name}. Bring the right reading to every student.',
-        label: 'Manage materials',
-        teacher: true,
-        onPressed: () => setState(() => tab = 1),
-      ),
-      const SizedBox(height: 18),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: MetricCard(
-              label: 'Classes',
-              value: '${classes.length}',
-              icon: Icons.groups_outlined,
-              color: const Color(0xFF185C50),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: MetricCard(
-              label: 'Student tasks',
-              value: '${tasks.length}',
-              icon: Icons.library_books_outlined,
-              color: const Color(0xFF6563A5),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 10,
-          ),
-          leading: const Icon(Icons.task_alt_rounded, color: Color(0xFF185C50)),
-          title: const Text('Submissions'),
-          trailing: Text(
-            '${results.length}',
-            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ),
-      const SizedBox(height: 22),
-      heading(
-        'Build a reading habit',
-        'A simple path from assignment to progress.',
-      ),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Choose. Assign. Encourage.',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                widget.repository.isDemo
-                    ? 'Start with one passage. Assign it from Materials, then review results in Students. Switch demo accounts to try the complete flow.'
-                    : 'Opening or refreshing this workspace grades up to 100 waiting submissions. Refresh again if more are waiting.',
-              ),
-              const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: () => setState(() => tab = 3),
-                icon: const Icon(Icons.arrow_forward),
-                label: const Text('View student progress'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ];
+    return const [];
   }
 }
 
@@ -991,8 +951,8 @@ class _ReadingScreenState extends State<ReadingScreen>
         _workStatus = _work == null
             ? 'Saving is unavailable in this session.'
             : value == null
-            ? 'Your place will be saved on this device.'
-            : 'Resumed from your saved place.';
+            ? 'Saves on this device.'
+            : 'Place restored.';
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scroll.hasClients) {
@@ -1034,7 +994,7 @@ class _ReadingScreenState extends State<ReadingScreen>
         ReadingWork(_position, size).toMap(widget.task),
       );
       if (mounted && !_closing) {
-        setState(() => _workStatus = 'Reading position saved on this device.');
+        setState(() => _workStatus = 'Place saved.');
       }
     } catch (_) {
       if (mounted && !_closing) {
@@ -1067,7 +1027,7 @@ class _ReadingScreenState extends State<ReadingScreen>
   Widget build(BuildContext context) {
     final m = widget.task.material;
     return Scaffold(
-      appBar: AppBar(title: const Text('Time to read')),
+      appBar: AppBar(title: const Text('Reading')),
       body: _loadingWork
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -1079,14 +1039,12 @@ class _ReadingScreenState extends State<ReadingScreen>
                   const SizedBox(height: 12),
                 ],
                 Text(
-                  'GRADE ${m.grade} • READING PRACTICE',
+                  'Grade ${m.grade}',
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: 12),
                 if (widget.task.dueAt != null)
-                  Text(
-                    'Due ${calendarDate(widget.task.dueAt!)} • Practice stays available after the due date.',
-                  ),
+                  Text('Due ${calendarDate(widget.task.dueAt!)}'),
                 Text(
                   m.title,
                   style: Theme.of(context).textTheme.headlineMedium,
@@ -1153,9 +1111,7 @@ class _ReadingScreenState extends State<ReadingScreen>
                     }
                   },
                   child: Text(
-                    widget.allowQuiz
-                        ? 'Check my understanding'
-                        : 'Review saved questions',
+                    widget.allowQuiz ? 'Start quiz' : 'Review questions',
                   ),
                 ),
               ],
@@ -1205,8 +1161,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
           _queued = true;
           answers.setAll(0, queued.answers);
           submissionId = queued.localId;
-          _draftStatus =
-              '${queued.label}. Answers are locked; open Submission queue for details.';
+          _draftStatus = '${queued.label} · Answers locked';
           _loadingDraft = false;
         });
         return;
@@ -1222,7 +1177,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         if (draft != null) {
           answers.setAll(0, draft.answers);
           submissionId = draft.submissionId;
-          _draftStatus = 'Your saved answers have been restored.';
+          _draftStatus = 'Answers restored.';
         }
         if (_work == null) {
           _draftStatus = 'Saving is unavailable in this session.';
@@ -1253,10 +1208,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         QuizWork(List<int>.of(answers), submissionId).toMap(widget.task),
       );
       if (mounted && !_closingDraft && revision == _revision) {
-        setState(
-          () =>
-              _draftStatus = 'Answers saved on this device. Not submitted yet.',
-        );
+        setState(() => _draftStatus = 'Saved on this device · Not submitted');
       }
     } catch (_) {
       if (mounted && !_closingDraft) {
@@ -1341,14 +1293,9 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
         setState(() {
           _queued = true;
           answers.setAll(0, queued.answers);
-          _draftStatus =
-              'Waiting to send. Answers are saved on this device and locked.';
+          _draftStatus = 'Waiting to send · Answers locked';
         });
         unawaited(box.sync());
-        message(
-          context,
-          'Answers saved on this device. Open Submission queue to check receipt.',
-        );
         return;
       }
       final result = await widget.repository.submit(
@@ -1421,7 +1368,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 8),
                 Text(
                   widget.readOnly
-                      ? 'Saved questions only. This activity has already been submitted.'
+                      ? 'Submitted · Read only'
                       : 'You can return to the passage. Submit only when you are ready; grading requires a connection.',
                 ),
                 ...widget.task.material.questions.indexed.map(
@@ -1496,19 +1443,13 @@ class ResultScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         if (savedAt != null)
-          Text(
-            'Saved result • ${savedTime(savedAt!)}. This copy may be outdated. Refresh the download online for updates.',
-          ),
+          Text('Saved ${savedTime(savedAt!)} · May be outdated.'),
         const Icon(Icons.task_alt, size: 56, color: Color(0xFF205B52)),
         const SizedBox(height: 16),
         Text(
           '${result.correct} / ${result.total}',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.displayMedium,
-        ),
-        const Text(
-          'Keep learning, one passage at a time.',
-          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 24),
         ...result.skills.entries.map(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'domain.dart';
 import 'offline_library.dart';
 import 'screens.dart';
+import 'ui_details.dart';
 
 DownloadLibrary libraryFor(ReadingRepository repository, ReaderUser user) {
   final session = repository.downloadedWork;
@@ -22,9 +23,11 @@ class DownloadsScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.user,
+    this.embedded = false,
   });
   final ReadingRepository repository;
   final ReaderUser user;
+  final bool embedded;
   @override
   State<DownloadsScreen> createState() => _DownloadsScreenState();
 }
@@ -93,7 +96,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Remove this download?'),
         content: const Text(
-          'Remove the downloaded passage and saved result from this device. Your answer draft and reading position will be kept.',
+          'Remove this saved copy? Answer drafts, reading position and unsent submissions stay on this device.',
         ),
         actions: [
           TextButton(
@@ -135,7 +138,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   repository: widget.repository,
                   allowQuiz: !d.task.submitted && d.result == null,
                   offlineNotice:
-                      'Downloaded ${savedTime(d.savedAt)}. This copy may be outdated. Answers save on this device; queued submissions send while the app is open and connected.',
+                      'Saved ${savedTime(d.savedAt)} · May be outdated.',
                 ),
         ),
       );
@@ -151,91 +154,172 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Downloads')),
-    body: _loading
+  Widget build(BuildContext context) {
+    final body = _loading
         ? const Center(child: CircularProgressIndicator())
-        : ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              const Text(
-                'Available on this device. Saved copies may be outdated; use Refresh while connected for current receipt status and results.',
-              ),
-              if (widget.repository.isDemo)
-                const Text('Demo downloads are kept in memory only.'),
-              const SizedBox(height: 8),
-              const Text(
-                'Clearing app data or uninstalling removes downloads and unsent drafts.',
-              ),
-              const SizedBox(height: 16),
-              if (_error != null) ...[
-                Text(_error!),
-                TextButton(onPressed: _load, child: const Text('Try again')),
-              ] else if (_entries.isEmpty)
-                const Text(
-                  'No downloads yet. Use Download for offline beside an assigned activity while connected.',
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(20),
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: Text('On this device')),
+                    IconButton(
+                      tooltip: 'About downloads',
+                      icon: const Icon(Icons.info_outline),
+                      onPressed: () => showUiDetails(
+                        context,
+                        'Downloads',
+                        'Saved copies may be outdated. Refresh an activity online for its latest status and result. Removing a download keeps answer drafts and unsent submissions. Clearing app data or uninstalling removes local work.',
+                      ),
+                    ),
+                  ],
                 ),
-              ..._entries.map((entry) {
-                final d = entry.download;
-                final busy = _busy.contains(entry.id);
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          d?.task.material.title ?? 'Unreadable download',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        if (d != null) ...[
-                          Text(
-                            'Downloaded ${savedTime(d.savedAt)} • Grade ${d.task.material.grade}',
-                          ),
-                          if (d.task.submitted && d.result == null)
-                            const Text(
-                              'Saved status: awaiting teacher grading. Refresh for updates.',
+                if (widget.repository.isDemo) const Text('Demo · Memory only'),
+                if (_error != null) ...[
+                  Text(_error!),
+                  TextButton(onPressed: _load, child: const Text('Try again')),
+                ] else if (_entries.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Text(
+                      'No downloads. Choose Save offline on an activity.',
+                    ),
+                  ),
+                ..._entries.map((entry) {
+                  final d = entry.download;
+                  final busy = _busy.contains(entry.id);
+                  if (d == null) {
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Unreadable download'),
+                            const Text('Needs attention'),
+                            TextButton(
+                              onPressed: busy ? null : () => _remove(entry.id),
+                              child: const Text('Remove download'),
                             ),
-                          Wrap(
-                            spacing: 8,
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              FilledButton(
-                                onPressed: busy ? null : () => _open(entry.id),
-                                child: const Text('Read offline'),
+                              Expanded(
+                                child: Text(
+                                  d.task.material.title,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
                               ),
-                              if (d.result != null)
-                                OutlinedButton(
-                                  onPressed: busy
-                                      ? null
-                                      : () => _open(entry.id, result: true),
-                                  child: const Text('Saved result'),
-                                ),
-                              TextButton.icon(
-                                onPressed: busy
-                                    ? null
-                                    : () => _refresh(entry.id),
-                                icon: const Icon(Icons.refresh),
-                                label: Text(
-                                  busy ? 'Working…' : 'Refresh online',
-                                ),
+                              PopupMenuButton<String>(
+                                key: Key('download-actions-${entry.id}'),
+                                tooltip: 'Download options',
+                                enabled: !busy,
+                                onSelected: (value) {
+                                  switch (value) {
+                                    case 'read':
+                                      _open(entry.id);
+                                      break;
+                                    case 'refresh':
+                                      _refresh(entry.id);
+                                      break;
+                                    case 'remove':
+                                      _remove(entry.id);
+                                      break;
+                                    case 'details':
+                                      showUiDetails(
+                                        context,
+                                        'Download details',
+                                        'Saved ${savedTime(d.savedAt)}. This copy may be outdated. Refresh online for the latest receipt and result.',
+                                      );
+                                      break;
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  if (d.result != null)
+                                    const PopupMenuItem(
+                                      value: 'read',
+                                      child: Text('Read passage'),
+                                    ),
+                                  const PopupMenuItem(
+                                    value: 'refresh',
+                                    child: Text('Refresh'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'details',
+                                    child: Text('Details'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'remove',
+                                    child: Text('Remove download'),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ] else
-                          const Text(
-                            'Could not verify this copy. Remove it and download again; other downloads are unaffected.',
+                          Text(
+                            'Grade ${d.task.material.grade}',
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
-                        TextButton.icon(
-                          onPressed: busy ? null : () => _remove(entry.id),
-                          icon: const Icon(Icons.delete_outline),
-                          label: const Text('Remove from device'),
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          Text(
+                            d.result != null
+                                ? 'Graded'
+                                : d.task.submitted
+                                ? 'Awaiting grading'
+                                : 'Saved offline',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Saved copy · May be outdated',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          const SizedBox(height: 14),
+                          FilledButton(
+                            onPressed: busy
+                                ? null
+                                : () =>
+                                      _open(entry.id, result: d.result != null),
+                            child: Text(
+                              busy
+                                  ? 'Working…'
+                                  : d.result != null
+                                  ? 'View result'
+                                  : 'Read',
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }),
-            ],
-          ),
-  );
+                  );
+                }),
+              ],
+            ),
+          );
+    return widget.embedded
+        ? body
+        : Scaffold(
+            appBar: AppBar(title: const Text('Downloads')),
+            body: body,
+          );
+  }
 }

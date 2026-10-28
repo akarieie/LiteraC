@@ -80,12 +80,10 @@ void main() {
     await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Explore reading'));
+    await tester.tap(find.text('Read').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('A garden, a small change'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Check my understanding'), 400);
-    await tester.tap(find.text('Check my understanding'));
+    await tester.scrollUntilVisible(find.text('Start quiz'), 400);
+    await tester.tap(find.text('Start quiz'));
     await tester.pumpAndSettle();
     final choices = [
       'Students solved a garden problem by using water carefully.',
@@ -107,7 +105,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Submission queue'));
+    await tester.tap(find.text('Saved work'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Submissions'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('View result'));
     await tester.pumpAndSettle();

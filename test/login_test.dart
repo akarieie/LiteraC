@@ -52,6 +52,20 @@ Future<void> enterLogin(
   await tester.tap(find.text('Sign in'));
 }
 
+Future<void> openAccountLogout(WidgetTester tester) async {
+  if (find.byTooltip('Account').evaluate().isNotEmpty) {
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+  }
+  await tester.scrollUntilVisible(
+    find.widgetWithText(OutlinedButton, 'Log out'),
+    180,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(find.widgetWithText(OutlinedButton, 'Log out'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('demo credentials are checked, including teacher access', () async {
     final repo = DemoRepository();
@@ -119,8 +133,8 @@ void main() {
       await tester.ensureVisible(find.text('Sign in'));
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
-      expect(find.text('Teacher workspace'), findsOneWidget);
-      await tester.tap(find.byTooltip('Log out'));
+      expect(find.text('Teacher'), findsOneWidget);
+      await openAccountLogout(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
       await tester.pumpAndSettle();
@@ -197,7 +211,7 @@ void main() {
     await repo.signIn(DemoAccounts.studentEmail, DemoAccounts.password);
     await openLogin(tester, repo);
     expect(find.text('Hello, Alex.'), findsOneWidget);
-    await tester.tap(find.byTooltip('Log out'));
+    await openAccountLogout(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
     await tester.pumpAndSettle();

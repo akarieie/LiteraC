@@ -122,7 +122,7 @@ void main() {
     await open(tester, repo);
     await fill(tester, teacher: true);
     expect(repo.role, UserRole.teacher);
-    expect(find.text('Teacher workspace'), findsOneWidget);
+    expect(find.text('Teacher'), findsOneWidget);
   });
   testWidgets('registration validates name, email, password and confirmation', (
     tester,
@@ -178,7 +178,7 @@ void main() {
     expect(repo.registrations, 1);
     expect(repo.completions, 1);
     expect(repo.role, UserRole.teacher);
-    expect(find.text('Teacher workspace'), findsOneWidget);
+    expect(find.text('Teacher'), findsOneWidget);
   });
   testWidgets(
     'startup restores an authenticated account with a missing profile into setup',
