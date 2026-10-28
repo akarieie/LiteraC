@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'domain.dart';
 import 'practice.dart';
+import 'ui_details.dart';
 
 String practiceError(Object error) => error is StateError
     ? error.message
@@ -325,8 +326,10 @@ class CoreProgressPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Activity scores describe these passages, not an official reading level or proof of learning gains.',
+        const DetailNotice(
+          label: 'Practice scores only',
+          details:
+              'Activity scores describe these passages, not an official reading level or proof of learning gains.',
         ),
         const SizedBox(height: 16),
         if (latest != null)
@@ -337,11 +340,11 @@ class CoreProgressPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Recent skill evidence',
+                    'Reading skills',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   Text(
-                    'Latest ${evidence.history.length} distinct passages • Grade ${latest.grade} • ${latest.language} • ${latest.difficulty}',
+                    '${evidence.history.length} passages · Grade ${latest.grade} · ${latest.difficulty}',
                   ),
                   const SizedBox(height: 12),
                   ...evidence.skills.entries.map(
@@ -350,7 +353,9 @@ class CoreProgressPanel extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${e.key}: ${e.value[0]}/${e.value[1]} correct'),
+                          Text(
+                            '${e.key} · ${e.value[1] == 0 ? 0 : (e.value[0] * 100 / e.value[1]).round()}%',
+                          ),
                           const SizedBox(height: 4),
                           LinearProgressIndicator(
                             value: e.value[1] == 0

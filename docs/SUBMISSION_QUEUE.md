@@ -8,7 +8,7 @@ Awaiting grading means the server accepted the answers; a teacher still needs to
 
 ## Phone acceptance (not yet verified)
 1. Download an assignment, go offline, answer all questions, and Submit. Check Waiting to send.
-2. Restart in airplane mode; open Submission queue and review locked answers.
+2. Restart in airplane mode; open Saved work → Submissions and review locked answers.
 3. Remove the activity download and confirm the queue entry still opens its passage/questions.
 4. Reconnect with the app open. Confirm server receipt, then teacher refresh/grading and student refresh.
 5. Repeat Sync now and confirm one server submission/result.

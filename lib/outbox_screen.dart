@@ -4,15 +4,18 @@ import 'local_work.dart';
 import 'screens.dart';
 import 'downloads_screen.dart';
 import 'submission_outbox.dart';
+import 'ui_details.dart';
 
 class OutboxScreen extends StatefulWidget {
   const OutboxScreen({
     super.key,
     required this.repository,
     required this.outbox,
+    this.embedded = false,
   });
   final ReadingRepository repository;
   final SubmissionOutbox outbox;
+  final bool embedded;
   @override
   State<OutboxScreen> createState() => _OutboxScreenState();
 }
@@ -53,37 +56,86 @@ class _OutboxScreenState extends State<OutboxScreen> {
     }
   }
 
+  void _review(OutboxEntry item) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => QuizScreen(
+        task: item.bundle.task,
+        repository: widget.repository,
+        readOnly: true,
+      ),
+    ),
+  );
+  void _result(OutboxEntry item) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ResultScreen(result: item.bundle.result!),
+    ),
+  );
+  Future<void> _read(OutboxEntry item) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReadingScreen(
+          task: item.bundle.task,
+          repository: widget.repository,
+          offlineNotice: 'Saved submission · Answers locked.',
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Submission queue')),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
+  Widget build(BuildContext context) {
+    final body = ListView(
+      padding: const EdgeInsets.all(20),
       children: [
-        if (widget.repository.isDemo)
-          const Text('Demo queue: memory-only; restarting clears it.'),
-        const Text(
-          'Waiting to send means answers are saved on this device. Keep the app open to send when connected. Use Sync now to refresh later grading feedback.',
+        Row(
+          children: [
+            Expanded(child: Text('${_records.length} saved submissions')),
+            IconButton(
+              tooltip: 'About submissions',
+              icon: const Icon(Icons.info_outline),
+              onPressed: () => showUiDetails(
+                context,
+                'Submissions',
+                'Waiting to send: saved on this device. Keep the app open to send when connected, or choose Sync now. Awaiting grading: the server received your answers. Sync now also refreshes later grading. Unsent work stays until confirmed. Clearing app data or uninstalling can remove unsent work.',
+              ),
+            ),
+          ],
+        ),
+        if (widget.repository.isDemo) const Text('Demo · Memory only'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+            onPressed: widget.outbox.syncing
+                ? null
+                : () => widget.outbox.sync(manual: true),
+            icon: const Icon(Icons.sync),
+            label: Text(widget.outbox.syncing ? 'Sending…' : 'Sync now'),
+          ),
         ),
         const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: widget.outbox.syncing
-              ? null
-              : () => widget.outbox.sync(manual: true),
-          icon: const Icon(Icons.sync),
-          label: Text(widget.outbox.syncing ? 'Sending…' : 'Sync now'),
-        ),
         if (_error != null) Text(_error!),
         if (widget.outbox.storageError != null)
           Text(widget.outbox.storageError!),
         if (_records.isEmpty)
           const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('No saved submissions on this device.'),
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Text('No saved submissions.'),
           ),
         for (final record in _records) _card(record),
       ],
-    ),
-  );
+    );
+    return widget.embedded
+        ? body
+        : Scaffold(
+            appBar: AppBar(title: const Text('Submissions')),
+            body: body,
+          );
+  }
+
   Widget _card(SavedWork record) {
     OutboxEntry item;
     try {
@@ -92,8 +144,20 @@ class _OutboxScreenState extends State<OutboxScreen> {
       return Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(
-            'Needs attention • ${record.id}\nThis saved submission cannot be read. It has been preserved.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Needs attention'),
+              const Text('Unreadable submission. Saved data was kept.'),
+              TextButton(
+                onPressed: () => showUiDetails(
+                  context,
+                  'Submission details',
+                  'Reference: ${record.id}. This saved submission could not be read. It has not been deleted.',
+                ),
+                child: const Text('Details'),
+              ),
+            ],
           ),
         ),
       );
@@ -105,69 +169,86 @@ class _OutboxScreenState extends State<OutboxScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              item.bundle.task.material.title,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            Text(sending ? 'Sending…' : item.label),
-            Text('Completed on this device: ${savedTime(item.completedAt)}'),
-            if (item.receivedAt != null)
-              Text(
-                'Server receipt confirmed on this device: ${savedTime(item.receivedAt!)}',
-              ),
-            if (item.detail.isNotEmpty) Text(item.detail),
-            Wrap(
-              spacing: 8,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextButton(
-                  onPressed: () async {
-                    await Navigator.push<void>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ReadingScreen(
-                          task: item.bundle.task,
-                          repository: widget.repository,
-                          offlineNotice:
-                              'Saved submission. Answers are locked; check Submission queue for receipt status.',
-                        ),
-                      ),
-                    );
-                    if (mounted) await _load();
+                Expanded(
+                  child: Text(
+                    item.bundle.task.material.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  key: Key('submission-actions-${item.id}'),
+                  tooltip: 'Submission options',
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'read':
+                        _read(item);
+                        break;
+                      case 'answers':
+                        _review(item);
+                        break;
+                      case 'retry':
+                        widget.outbox.sync(manual: true, recheck: true);
+                        break;
+                      case 'details':
+                        showUiDetails(
+                          context,
+                          'Submission details',
+                          'Completed on this device: ${savedTime(item.completedAt)}${item.receivedAt == null ? '' : '\nReceipt confirmed on this device: ${savedTime(item.receivedAt!)}'}${item.detail.isEmpty ? '' : '\n${item.detail}'}\nUse Sync now for current grading.',
+                        );
+                        break;
+                    }
                   },
-                  child: const Text('Read passage'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.push<void>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => QuizScreen(
-                        task: item.bundle.task,
-                        repository: widget.repository,
-                        readOnly: true,
-                      ),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'read',
+                      child: Text('Read passage'),
                     ),
-                  ),
-                  child: const Text('Review answers'),
-                ),
-                if (item.status == 'blocked')
-                  TextButton(
-                    onPressed: widget.outbox.syncing
-                        ? null
-                        : () => widget.outbox.sync(manual: true, recheck: true),
-                    child: const Text('Check again'),
-                  ),
-                if (item.bundle.result != null)
-                  TextButton(
-                    onPressed: () => Navigator.push<void>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            ResultScreen(result: item.bundle.result!),
+                    if (item.bundle.result != null)
+                      const PopupMenuItem(
+                        value: 'answers',
+                        child: Text('Review answers'),
                       ),
+                    if (item.status == 'blocked')
+                      const PopupMenuItem(
+                        value: 'retry',
+                        child: Text('Check again'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'details',
+                      child: Text('Details'),
                     ),
-                    child: const Text('View result'),
-                  ),
+                  ],
+                ),
               ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              sending ? 'Sending…' : item.label,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (item.received)
+              const Text(
+                'Saved status · Sync for updates',
+                style: TextStyle(fontSize: 12),
+              ),
+            if (item.detail.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(item.detail),
+              ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: () =>
+                  item.bundle.result == null ? _review(item) : _result(item),
+              child: Text(
+                item.bundle.result == null ? 'Review' : 'View result',
+              ),
             ),
           ],
         ),

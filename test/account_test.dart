@@ -52,6 +52,20 @@ Future<void> reveal(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> openAccountLogout(WidgetTester tester) async {
+  if (find.byTooltip('Account').evaluate().isNotEmpty) {
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+  }
+  await tester.scrollUntilVisible(
+    find.widgetWithText(OutlinedButton, 'Log out'),
+    180,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(find.widgetWithText(OutlinedButton, 'Log out'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
     'workspace has no back arrow; system Back returns to Home without signing out',
@@ -76,13 +90,13 @@ void main() {
     (tester) async {
       final repo = AccountRepository();
       await signedIn(tester, repo);
-      await tester.tap(find.byTooltip('Log out'));
+      await openAccountLogout(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Stay signed in'));
       await tester.pumpAndSettle();
       expect(repo.signOutCalls, 0);
       expect(await repo.currentUser(), isNotNull);
-      await tester.tap(find.byTooltip('Log out'));
+      await openAccountLogout(tester);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
       await tester.pumpAndSettle();
@@ -99,7 +113,7 @@ void main() {
   ) async {
     final repo = AccountRepository()..failLogout = true;
     await signedIn(tester, repo);
-    await tester.tap(find.byTooltip('Log out'));
+    await openAccountLogout(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
     await tester.pumpAndSettle();
@@ -107,7 +121,7 @@ void main() {
     expect(await repo.currentUser(), isNotNull);
     await tester.tap(find.text('Reading'));
     await tester.pumpAndSettle();
-    expect(find.text('Your reading tasks'), findsOneWidget);
+    expect(find.text('Hello, Alex.'), findsOneWidget);
   });
   testWidgets(
     'profile edit updates account and dashboard; account Back keeps session',

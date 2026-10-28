@@ -93,10 +93,12 @@ void main() {
         List.filled(d.task.material.questions.length, 0),
         'one',
       );
-      await tester.tap(find.byTooltip('Submission queue'));
+      await tester.tap(find.text('Saved work'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submissions'));
       await tester.pumpAndSettle();
       expect(find.text('Waiting to send'), findsWidgets);
-      await tester.tap(find.text('Review answers'));
+      await tester.tap(find.text('Review'));
       await tester.pumpAndSettle();
       expect(find.text('Submit answers'), findsNothing);
       expect(find.textContaining('✓ '), findsWidgets);

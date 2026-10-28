@@ -131,7 +131,7 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: Scaffold(
-      appBar: AppBar(title: const Text('My account')),
+      appBar: AppBar(title: const Text('Account')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -158,9 +158,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            _user.role == UserRole.teacher
-                ? 'Teacher account'
-                : 'Student account',
+            _user.role == UserRole.teacher ? 'Teacher' : 'Student',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Theme.of(context).colorScheme.primary,
@@ -168,11 +166,6 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
           const SizedBox(height: 28),
-          Text(
-            'PERSONAL DETAILS',
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
-          const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -228,24 +221,14 @@ class _AccountScreenState extends State<AccountScreen> {
                   title: const Text('Reset password'),
                   subtitle: Text(
                     widget.repository.isDemo
-                        ? 'Available in the connected app'
-                        : 'Get a secure link by email',
+                        ? 'Unavailable in demo'
+                        : 'Email a reset link',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap:
                       _busy || widget.repository.isDemo || _user.email.isEmpty
                       ? null
                       : _resetPassword,
-                ),
-                const Divider(height: 1, indent: 20, endIndent: 20),
-                ListTile(
-                  leading: const Icon(Icons.badge_outlined),
-                  title: const Text('Account type'),
-                  subtitle: Text(
-                    _user.role == UserRole.teacher
-                        ? 'Teacher • Manages own classes'
-                        : 'Student • Joins teacher-approved classes',
-                  ),
                 ),
               ],
             ),
@@ -261,11 +244,6 @@ class _AccountScreenState extends State<AccountScreen> {
                   },
             icon: const Icon(Icons.logout),
             label: const Text('Log out'),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Your account type stays the same. Ask your school for help if you chose the wrong type.',
-            textAlign: TextAlign.center,
           ),
         ],
       ),

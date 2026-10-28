@@ -212,15 +212,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reading'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'To do'));
+    await tester.tap(find.byTooltip('Filter activities'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<String>, 'To do'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('A garden, a small change'), findsNothing);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Completed'));
+    await tester.tap(find.byTooltip('Filter activities'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<String>, 'Completed'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('A garden, a small change'), findsOneWidget);
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('Recent skill evidence'), findsOneWidget);
+    expect(find.text('Reading skills'), findsOneWidget);
   });
   testWidgets('draft preview displays answers without publishing', (
     tester,

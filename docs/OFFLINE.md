@@ -5,11 +5,11 @@ This milestone adds explicit student activity downloads. The submission-queue mi
 ## Using downloads
 
 1. Sign in while connected and load your assigned activities.
-2. Tap Download for offline beside an activity and wait for confirmation.
-3. Open Downloads from the student workspace app bar. This action stays available if cloud refresh fails.
-4. Choose Read offline. Passage, vocabulary and questions are stored together. Existing reading-position and answer-draft recovery continues on this device.
-5. A previously received result can be saved with the download. Saved results show a timestamp and may be outdated; use Refresh online for current receipt status and feedback.
-6. Remove from device deletes only the downloaded activity/result. It keeps quiz drafts and reading position.
+2. Choose Save offline from an activity’s options menu and wait for confirmation.
+3. Open Saved work → Downloads in the student workspace. This tab stays available if cloud refresh fails.
+4. Choose Read. Passage, vocabulary and questions are stored together. Existing reading-position and answer-draft recovery continues on this device.
+5. A previously received result can be saved with the download. Saved results show a timestamp and may be outdated; use Refresh in the options menu for current receipt status and feedback.
+6. Remove download in the options menu deletes only the downloaded activity/result. It keeps quiz drafts and reading position.
 
 The connected app stores downloads in app-private SQLite. Demo downloads are memory-only. SQLite is not application-level encryption. Clearing app data, uninstalling or device loss can remove unsynchronized work.
 

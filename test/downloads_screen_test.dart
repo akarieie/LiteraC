@@ -60,10 +60,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Read offline'));
+        await tester.tap(find.text('Read'));
         await tester.pumpAndSettle();
-        await revealText(tester, 'Check my understanding');
-        await tester.tap(find.text('Check my understanding'));
+        await revealText(tester, 'Start quiz');
+        await tester.tap(find.text('Start quiz'));
         await tester.pumpAndSettle();
         for (final q in task.material.questions) {
           await revealText(tester, q.options.first);
@@ -82,7 +82,7 @@ void main() {
         final saved = await libraryFor(repository, user).open(task.id);
         expect(saved.task.submitted, isTrue);
         expect(saved.result != null, !pending);
-        if (!pending) expect(find.text('Saved result'), findsOneWidget);
+        if (!pending) expect(find.text('View result'), findsOneWidget);
       },
     );
   }
@@ -111,10 +111,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read offline'));
+    await tester.tap(find.byTooltip('Download options'));
     await tester.pumpAndSettle();
-    await revealText(tester, 'Review saved questions');
-    await tester.tap(find.text('Review saved questions'));
+    await tester.tap(find.text('Read passage'));
+    await tester.pumpAndSettle();
+    await revealText(tester, 'Review questions');
+    await tester.tap(find.text('Review questions'));
     await tester.pumpAndSettle();
     expect(
       find.text('1. ${task.material.questions.first.prompt}'),
@@ -159,13 +161,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(task.material.title), findsOneWidget);
-      await tester.tap(find.text('Read offline'));
+      await tester.tap(find.text('Read'));
       await tester.pumpAndSettle();
       expect(find.byType(ReadingScreen), findsOneWidget);
       expect(find.text(task.material.passage), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove from device'));
+      await tester.tap(find.byTooltip('Download options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove download'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove download'));
       await tester.pumpAndSettle();
@@ -194,7 +198,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('Downloads'));
+      await tester.tap(find.text('Saved work'));
       await tester.pumpAndSettle();
       expect(find.byType(DownloadsScreen), findsOneWidget);
     },
@@ -219,7 +223,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Refresh online'));
+    await tester.tap(find.byTooltip('Download options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Refresh'));
     await tester.pumpAndSettle();
     expect(find.text(task.material.title), findsOneWidget);
     expect((await libraryFor(offline, user).open(task.id)).task.id, task.id);
