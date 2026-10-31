@@ -89,6 +89,7 @@ class DownloadLibrary {
           t.studentId,
           classId: t.classId,
           dueAt: t.dueAt,
+          readAloudMode: t.readAloudMode,
           submitted: true,
         ),
         result: result ?? old.result,

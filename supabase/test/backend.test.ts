@@ -67,3 +67,48 @@ test("Firestore denied/missing profiles never fall back to administrator access"
   }, async () => new Response("", { status: 403 }));
   await assert.rejects(b.access("assignment", "user-token", "s"), /forbidden/);
 });
+test("assignment read-aloud mode and take filter are trusted Firestore metadata", async () => {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const b = backend({
+    url: "https://project.supabase.co",
+    serviceKey: "private",
+    firebaseProject: "reading",
+    cleanupSecret: "cleanup",
+  }, async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.includes("/users/")) {
+      return Response.json({ fields: { role: { stringValue: "student" } } });
+    }
+    if (url.includes("/assignments/")) {
+      return Response.json({
+        fields: {
+          studentId: { stringValue: "s" },
+          teacherId: { stringValue: "t" },
+          readAloudMode: { stringValue: "assessed" },
+        },
+      });
+    }
+    return Response.json([]);
+  });
+  assert.equal(
+    (await b.access("a", "caller-token", "s")).readAloudMode,
+    "assessed",
+  );
+  await b.find("a", "00000000-0000-4000-8000-000000000001");
+  assert.equal(
+    new URL(calls[2].url).searchParams.get("take_id"),
+    "eq.00000000-0000-4000-8000-000000000001",
+  );
+  await b.reserve({
+    assignment_id: "a",
+    student_id: "s",
+    teacher_id: "t",
+    take_id: "take",
+    bytes: 10,
+    duration_ms: 100,
+    sha256: "a".repeat(64),
+  });
+  assert.match(calls[3].url, /reserve_take_recording/);
+  assert.equal(JSON.parse(calls[3].init.body as string).p_take, "take");
+});

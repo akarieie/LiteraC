@@ -99,3 +99,5 @@ The workspace has a shared visual theme, an Account screen with name editing/ema
 ## Saved local work
 
 Reading position/text size, selected quiz answers with a stable submission ID, and unpublished teacher material drafts can be restored on the same device and account. Demo copies are memory-only. Local saving does not queue a submission or produce a score. See [recovery behavior and device tests](docs/RECOVERY.md).
+
+Read-aloud recording, additive migration, private teacher review and owner-run native/hosted acceptance: [docs/READ_ALOUD.md](docs/READ_ALOUD.md). On Windows Git Bash where `python3` opens the Microsoft Store, use the documented `python3(){ py "$@"; }; export -f python3` workaround before bootstrap.

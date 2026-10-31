@@ -86,5 +86,5 @@ jobs:
         working-directory: supabase
       - run: npm test
         working-directory: supabase
-      - run: ./node_modules/.bin/deno check functions/recording-gateway/index.ts
+      - run: ./node_modules/.bin/deno check --node-modules-dir=manual functions/recording-gateway/index.ts
         working-directory: supabase

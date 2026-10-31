@@ -37,6 +37,7 @@ Map<String, dynamic> encodeDownload(OfflineDownload d) {
     'id': d.task.id,
     'studentId': d.task.studentId,
     'classId': d.task.classId,
+    if (d.task.readAloudMode != null) 'readAloudMode': d.task.readAloudMode,
     'submitted': d.task.submitted,
     'dueAtMs': d.task.dueAt?.millisecondsSinceEpoch,
     'savedAtMs': d.savedAt.millisecondsSinceEpoch,
@@ -77,6 +78,10 @@ OfflineDownload decodeDownload(Map<String, dynamic> data) {
     _require(data['schema'] == 1 && _text(data['id'], 1500));
     _require(_text(data['studentId'], 128) && data['classId'] is String);
     _require(data['submitted'] is bool && data['savedAtMs'] is int);
+    _require(
+      data['readAloudMode'] == null ||
+          ['practice', 'assessed'].contains(data['readAloudMode']),
+    );
     _require(data['dueAtMs'] == null || data['dueAtMs'] is int);
     final m = Map<String, dynamic>.from(data['material'] as Map);
     _require(_text(m['id'], 1500) && _text(m['title'], 200));
@@ -126,6 +131,7 @@ OfflineDownload decodeDownload(Map<String, dynamic> data) {
       material,
       data['studentId'] as String,
       classId: data['classId'] as String,
+      readAloudMode: data['readAloudMode'] as String?,
       submitted: data['submitted'] as bool,
       dueAt: data['dueAtMs'] == null
           ? null

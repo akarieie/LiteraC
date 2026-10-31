@@ -137,6 +137,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   task: d.task,
                   repository: widget.repository,
                   allowQuiz: !d.task.submitted && d.result == null,
+                  quizResult: d.result,
                   offlineNotice:
                       'Saved ${savedTime(d.savedAt)} · May be outdated.',
                 ),

@@ -1,3 +1,4 @@
+import { readAloudBackend } from "./read_aloud_backend.ts";
 import { verifyFirebaseToken } from "./auth.ts";
 import type { Dependencies, Recording } from "./gateway.ts";
 
@@ -63,10 +64,21 @@ export function backend(
         typeof studentId !== "string" || typeof teacherId !== "string" ||
         !["teacher", "student"].includes(role)
       ) throw Error("forbidden");
-      return { studentId, teacherId, role };
+      const mode = row.readAloudMode?.stringValue;
+      if (row.readAloudMode && !["practice", "assessed"].includes(mode)) {
+        throw Error("forbidden");
+      }
+      return {
+        studentId,
+        teacherId,
+        role,
+        ...(mode ? { readAloudMode: mode } : {}),
+      };
     },
+    readAloud: readAloudBackend(rpc),
     reserve: async (d) =>
-      (await rpc("reserve_recording", {
+      (await rpc(d.take_id ? "reserve_take_recording" : "reserve_recording", {
+        ...(d.take_id ? { p_take: d.take_id } : {}),
         p_assignment: d.assignment_id,
         p_student: d.student_id,
         p_teacher: d.teacher_id,
@@ -77,10 +89,12 @@ export function backend(
     begin: async (id) => (await rpc("begin_recording", { p_id: id }))[0],
     finish: async (id, lease) =>
       (await rpc("finish_recording", { p_id: id, p_lease: lease }))[0],
-    find: async (assignment) => {
+    find: async (assignment, take) => {
       const r = await response(
         `${root}/rest/v1/recording_files?assignment_id=eq.${
           encodeURIComponent(assignment)
+        }&take_id=${
+          take ? `eq.${encodeURIComponent(take)}` : "is.null"
         }&select=*`,
         { headers },
       );

@@ -131,7 +131,8 @@ service cloud.firestore {
     match /assignments/{id} {
       allow get: if participant() || (teacher() && !exists(/databases/$(database)/documents/assignments/$(id)));
       allow list: if participant();
-      allow create: if teacher() && request.resource.data.keys().hasOnly(['teacherId','studentId','classId','materialId','material','dueAtMs']) &&
+      allow create: if teacher() && request.resource.data.keys().hasOnly(['teacherId','studentId','classId','materialId','material','dueAtMs','readAloudMode']) &&
+        (!('readAloudMode' in request.resource.data) || request.resource.data.readAloudMode in ['practice', 'assessed']) &&
         request.resource.data.teacherId == request.auth.uid &&
         id == request.resource.data.classId + '_' + request.resource.data.materialId + '_' + request.resource.data.studentId &&
         get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid &&
