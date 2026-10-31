@@ -1,13 +1,13 @@
 # Private recording foundation
 
-This is infrastructure for the upcoming read-aloud milestone. There is **no Record button, microphone permission, recording-attempt counter, teacher playback screen or automatic upload queue yet**. Existing reading/login/offline features remain available. Final-file retries are idempotent; they are not evidence of how many takes a student recorded.
+This document covers the original private recording foundation and its owner-operated secrets, claim, quota and retention setup. Read-aloud capture, take history, durable queue and teacher review are now implemented on the read-aloud branch. **For an existing deployment, follow [the additive read-aloud upgrade](READ_ALOUD.md); do not rerun the initial empty-bucket migration or reset counters.** Existing quiz-only assignments retain their behavior. Session history is not proof of independent reading.
 
 ## What this adds
 
 - Connected app initialization with the public Supabase project URL/key in `config/reading-1eb24.json`. Firebase remains the only login. No audio call at startup and no administrator key in Flutter.
-- Typed, account-scoped upload/status/download client, accessible from the Firebase repository through `RecordingProvider`. Unsent bytes must remain local until the server returns an accepted receipt; the next recording UI must implement that durable audio queue.
+- Typed, account-scoped upload/status/download client, accessible from the Firebase repository through `RecordingProvider`. The durable read-aloud queue retains unsent bytes until a matching accepted receipt is saved.
 - Firebase-token-authenticated `recording-gateway`, server-side Firestore profile/assignment checks, private Storage and a service-only quota/retention ledger. No Firestore rule/schema change or Firebase Functions deployment.
-- One immutable final AAC-LC/M4A recording per assignment. Max 2,000,000 bytes and container duration 180,000 ms. Unfragmented audio-only MP4 is required. Validation checks required sample tables, chunk offsets, AAC-LC decoder configuration and frame counts as well as header/sample timelines. It does not decode every sample or establish who spoke. The future recorder should leave room for AAC encoder padding below the hard duration ceiling.
+- The original foundation accepts one immutable final AAC-LC/M4A recording per assignment; the additive read-aloud migration extends this to immutable per-take files and an ordinal current-final pointer. Max 2,000,000 bytes and container duration 180,000 ms. Unfragmented audio-only MP4 is required. Validation checks required sample tables, chunk offsets, AAC-LC decoder configuration and frame counts as well as header/sample timelines. It does not decode every sample or establish who spoke. The native recorder stops at 179 seconds to leave room for AAC encoder padding below the hard duration ceiling.
 
 ## Deployment order (project owner)
 
@@ -24,7 +24,7 @@ npx supabase link --project-ref ynmcptplhzfvcwtgabrl
 npx supabase db push
 ```
 
-Review the migration before applying. It requires the recording bucket to be empty, sets it private with `audio/mp4` and 2,000,000-byte limits, denies direct client access, and creates service-only functions/tables. Do not add public/read-all/upload-all policies as a workaround. The restrictive Storage policy applies only to `reading-recordings`; existing other buckets are unaffected. SQL migration is not designed to be pasted repeatedly after it has already applied.
+For a new empty installation only, review the foundation migration before applying. It requires the recording bucket to be empty, sets it private with `audio/mp4` and 2,000,000-byte limits, denies direct client access, and creates service-only functions/tables. Do not add public/read-all/upload-all policies as a workaround. The restrictive Storage policy applies only to `reading-recordings`; existing other buckets are unaffected. SQL migration is not designed to be pasted repeatedly after it has already applied.
 
 Generate a random cleanup secret locally, for example:
 
@@ -98,7 +98,7 @@ Vault protects stored secrets; `pg_net` temporarily places decrypted headers in 
 
 `recording_budget.stored_bytes` includes in-flight reservations, not just accepted files. Capacity starts at 1,000,000,000 bytes. API receipts report `usage.storage` and `usage.egress`: normal below 70%, warning from 70%, urgent from 85%, blocked from 90%. A new reservation may reach exactly 90% but cannot exceed it. Existing identical retries do not reserve twice. The separate UTC-month download budget is 1,000,000,000 bytes, counting twice the file size conservatively for gateway transfers. Failed downloads may still consume the application budget. Upload reconciliation downloads are metered too.
 
-These are **application counters**, not authoritative Supabase organization meters. Check Dashboard Usage for actual Storage, database, function invocations and egress; other projects, non-audio traffic and failed/abusive requests can consume provider quotas too. Stay on Free. The gateway fails closed on quota/service failure, and future UI must preserve unsent local files. No system can promise uninterrupted availability within free quotas.
+These are **application counters**, not authoritative Supabase organization meters. Check Dashboard Usage for actual Storage, database, function invocations and egress; other projects, non-audio traffic and failed/abusive requests can consume provider quotas too. Stay on Free. The gateway fails closed on quota/service failure, and the UI preserves unsent local files. No system can promise uninterrupted availability within free quotas.
 
 Before enabling recording UI, verify on the hosted project:
 
@@ -106,7 +106,7 @@ Before enabling recording UI, verify on the hosted project:
 2. An authenticated claimed student can upload only for their actual Firestore assignment; a teacher can read their assigned student's audio. Another student/teacher, expired token, wrong-project token, missing claim, missing profile, and missing assignment are denied.
 3. Direct Storage upload/list/download with the publishable key plus a student token is denied. The bucket has no public URL access.
 4. Actual Android-produced M4A files are accepted. Video, fragmented MP4, malformed files, >2 MB and >180-second containers fail. Declared metadata is not independent-reading verification.
-5. Repeat the same upload after interruption; exactly one object/receipt remains. A different file for that assignment is rejected. Retakes are not implemented yet.
+5. Repeat the same take upload after interruption; exactly one object/receipt remains. Different bytes for the same take are rejected. For assessed retakes and delayed old files, also complete the additive acceptance in READ_ALOUD.md.
 6. Lower the application budget in the test project to exercise 70/85/90%, parallel reservations, egress blocking and UTC-month rollover. Restore the intended limits afterward.
 7. Using a disposable test recording, move `expires_at` into the past with administrator SQL; run the cleanup job, confirm object deletion plus a retained `deleted` ledger row and reduced stored-byte count. Simulate failed deletion; the reservation must remain until a later successful deletion. Test a stale upload lease and a 24-hour abandoned reservation.
 8. Confirm the hourly schedule, Vault secret, Cron history, HTTP response and function logs. Do not call retention active before this check passes.
@@ -119,7 +119,7 @@ No hosted acceptance, migration, secrets upload, claim change, cleanup schedule 
 npm --prefix supabase ci
 npm --prefix supabase test
 cd supabase
-./node_modules/.bin/deno check functions/recording-gateway/index.ts
+./node_modules/.bin/deno check --node-modules-dir=manual functions/recording-gateway/index.ts
 cd ..
 flutter pub get
 flutter analyze

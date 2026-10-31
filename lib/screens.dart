@@ -12,6 +12,9 @@ import 'outbox_scope.dart';
 import 'saved_work_screen.dart';
 import 'ui_details.dart';
 import 'submission_outbox.dart';
+import 'read_aloud_runtime.dart';
+import 'read_aloud_scope.dart';
+import 'read_aloud_panel.dart';
 
 void message(BuildContext context, Object text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text')));
@@ -27,8 +30,23 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   SubmissionOutbox? _outbox;
+  ReadAloudRuntime? _audio;
+  Future<void> _audioReady = Future.value();
+  bool _foreground = true;
+  int _scopeVersion = 0;
+  void _audioChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _restoreAudio(ReadAloudRuntime? audio) async {
+    await audio?.restore();
+    if (mounted && identical(_audio, audio)) audio?.setForeground(_foreground);
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _audio?.setForeground(_foreground);
     if (state == AppLifecycleState.resumed) {
       _outbox?.start();
     } else {
@@ -48,6 +66,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     detachOutbox(widget.repository, _outbox);
+    _audio?.removeListener(_audioChanged);
+    unawaited(detachReadAloud(widget.repository, _audio));
     materialSearch.dispose();
     super.dispose();
   }
@@ -67,28 +87,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _outbox = attachOutbox(widget.repository, user);
     _outbox?.start();
+    _audio = attachReadAloud(widget.repository, user);
+    _audio?.addListener(_audioChanged);
+    _audioReady = _restoreAudio(_audio);
     refresh();
   }
 
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user.id != widget.user.id ||
+        oldWidget.repository != widget.repository) {
+      final scopeVersion = ++_scopeVersion;
+      detachOutbox(oldWidget.repository, _outbox);
+      _audio?.removeListener(_audioChanged);
+      final previous = _audio;
+      user = widget.user;
+      _audio = null;
+      _audioReady = () async {
+        await detachReadAloud(oldWidget.repository, previous);
+        if (!mounted || scopeVersion != _scopeVersion) return;
+        _audio = attachReadAloud(widget.repository, user);
+        _audio?.addListener(_audioChanged);
+        await _restoreAudio(_audio);
+      }();
+      _outbox = attachOutbox(widget.repository, user);
+      _outbox?.start();
+      refresh();
+    }
+  }
+
+  int _refreshVersion = 0;
+  Set<String> _audioUnknown = {};
   Future<void> refresh() async {
+    final version = ++_refreshVersion;
+    final repository = widget.repository;
+    final accountId = user.id;
+    bool current() =>
+        mounted &&
+        version == _refreshVersion &&
+        identical(widget.repository, repository) &&
+        user.id == accountId;
     setState(() {
       loading = true;
       error = null;
     });
     try {
-      final t = await widget.repository.tasks();
-      final r = await widget.repository.results();
-      final m = teacher
-          ? await widget.repository.materials()
-          : <ReadingMaterial>[];
-      final c = teacher ? await widget.repository.classes() : <ClassRoom>[];
+      await _audioReady;
+      if (!current()) return;
+      final t = await repository.tasks();
+      final r = await repository.results();
+      final m = teacher ? await repository.materials() : <ReadingMaterial>[];
+      final c = teacher ? await repository.classes() : <ClassRoom>[];
       final j = teacher
-          ? await widget.repository.joinRequests()
+          ? await repository.joinRequests()
           : <Map<String, String>>[];
       final started = <String>{};
       if (!teacher) {
         try {
-          final session = widget.repository.localWork;
+          final session = repository.localWork;
           for (final kind in ['reading', 'quiz']) {
             for (final work in await session?.list(kind) ?? <SavedWork>[]) {
               if (t.any(
@@ -104,9 +161,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           /* Local storage failures must not hide assigned cloud work. */
         }
       }
-      if (!mounted) {
-        return;
-      }
+      if (!current()) return;
       setState(() {
         _startedTasks = started;
         tasks = t;
@@ -114,10 +169,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         materials = m;
         classes = c;
         requests = j;
+        _audioUnknown = t
+            .where((task) => !teacher && task.readAloudMode != null)
+            .map((task) => task.id)
+            .toSet();
         loading = false;
       });
+      final audio = _audio;
+      unawaited(() async {
+        for (final task in t.where(
+          (task) => !teacher && task.readAloudMode != null,
+        )) {
+          if (!current() ||
+              !identical(_audio, audio) ||
+              audio == null ||
+              !audio.active) {
+            return;
+          }
+          if (audio.recording) continue;
+          await audio.load(task);
+          if (!current() || !identical(_audio, audio) || !audio.active) return;
+          if (!audio.recording &&
+              audio.snapshot(task.id).history != null &&
+              audio.snapshot(task.id).errorCode == null &&
+              audio.available) {
+            setState(() => _audioUnknown.remove(task.id));
+          }
+        }
+      }());
     } catch (_) {
-      if (mounted) {
+      if (current()) {
         setState(() {
           loading = false;
           error =
@@ -148,14 +229,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   String _status(ReadingTask task) {
+    if (task.readAloudMode != null && _audioUnknown.contains(task.id)) {
+      return 'Recording status unknown';
+    }
+    if (task.readAloudMode != null &&
+        (_hasQuizResult(task) || task.submitted) &&
+        !(_audio?.snapshot(task.id).received ?? false)) {
+      return _audio?.snapshot(task.id).retakePending == true
+          ? 'Retake pending'
+          : 'Recording pending';
+    }
     final status = taskStatus(task, results, DateTime.now());
     return status == 'To do' && _startedTasks.contains(task.id)
         ? 'In progress'
         : status;
   }
 
-  bool completed(ReadingTask t) =>
+  bool _hasQuizResult(ReadingTask t) =>
       results.any((r) => r.assignmentId == t.id && r.studentId == t.studentId);
+  bool completed(ReadingTask t) =>
+      _hasQuizResult(t) &&
+      !_audioUnknown.contains(t.id) &&
+      (t.readAloudMode == null || (_audio?.snapshot(t.id).received ?? false));
   Future<void> _logout({bool confirmed = false}) async {
     if (_loggingOut) {
       return;
@@ -169,6 +264,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() => _loggingOut = true);
     try {
       _outbox?.pause();
+      await _audio?.deactivate();
       await widget.repository.signOut();
       if (!mounted) {
         return;
@@ -182,6 +278,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (mounted) {
         setState(() => _loggingOut = false);
         _outbox?.start();
+        _audio?.removeListener(_audioChanged);
+        await detachReadAloud(widget.repository, _audio);
+        if (!mounted) return;
+        _audio = attachReadAloud(widget.repository, user);
+        _audio?.addListener(_audioChanged);
+        _audioReady = _restoreAudio(_audio);
         message(context, 'Could not log out. Please try again.');
       }
     }
@@ -438,6 +540,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       'Awaiting grading',
                       'Overdue',
                       'Completed',
+                      'Recording pending',
+                      'Retake pending',
+                      'Recording status unknown',
                     ]
                     .map(
                       (v) => CheckedPopupMenuItem(
@@ -482,7 +587,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openTask(ReadingTask task) async {
-    if (completed(task)) {
+    if (task.readAloudMode != null) {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ReadingScreen(
+            task: task,
+            repository: widget.repository,
+            allowQuiz: !_hasQuizResult(task) && !task.submitted,
+            quizResult: results
+                .where(
+                  (r) =>
+                      r.assignmentId == task.id &&
+                      r.studentId == task.studentId,
+                )
+                .firstOrNull,
+          ),
+        ),
+      );
+    } else if (completed(task)) {
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
@@ -561,7 +684,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: FilledButton(
                           onPressed: () => _openTask(task),
                           child: Text(
-                            completed(task)
+                            task.readAloudMode != null &&
+                                    (_hasQuizResult(task) || task.submitted)
+                                ? 'Open activity'
+                                : completed(task)
                                 ? 'View result'
                                 : task.submitted
                                 ? 'Status'
@@ -909,17 +1035,43 @@ class ReadingScreen extends StatefulWidget {
     required this.repository,
     this.allowQuiz = true,
     this.offlineNotice,
+    this.quizResult,
   });
   final ReadingTask task;
   final ReadingRepository repository;
   final bool allowQuiz;
   final String? offlineNotice;
+  final ReadingResult? quizResult;
   @override
   State<ReadingScreen> createState() => _ReadingScreenState();
 }
 
 class _ReadingScreenState extends State<ReadingScreen>
     with WidgetsBindingObserver {
+  late final ReadAloudRuntime? _audio = widget.task.readAloudMode == null
+      ? null
+      : readAloudFor(widget.repository);
+  bool _allowReaderExit = false, _leavingReader = false;
+  void _audioChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _stopAudio() async {
+    await _audio?.stopCapture();
+    await _audio?.clearPlayback();
+  }
+
+  Future<void> _leaveReader() async {
+    if (_leavingReader) return;
+    _leavingReader = true;
+    await _stopAudio();
+    await _persistReading();
+    if (!mounted) return;
+    setState(() => _allowReaderExit = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) Navigator.pop(context);
+  }
+
   double size = 18, _position = 0;
   final _scroll = ScrollController();
   Timer? _saveTimer;
@@ -930,6 +1082,8 @@ class _ReadingScreenState extends State<ReadingScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _audio?.addListener(_audioChanged);
+    _audio?.load(widget.task);
     _restoreReading();
   }
 
@@ -1010,12 +1164,17 @@ class _ReadingScreenState extends State<ReadingScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
       _persistReading();
+      _audio?.setForeground(false);
+    } else {
+      _audio?.setForeground(true);
     }
   }
 
   @override
   void dispose() {
     _closing = true;
+    _audio?.removeListener(_audioChanged);
+    unawaited(_stopAudio());
     _saveTimer?.cancel();
     _persistReading();
     WidgetsBinding.instance.removeObserver(this);
@@ -1026,96 +1185,140 @@ class _ReadingScreenState extends State<ReadingScreen>
   @override
   Widget build(BuildContext context) {
     final m = widget.task.material;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Reading')),
-      body: _loadingWork
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              controller: _scroll,
-              padding: const EdgeInsets.all(24),
-              children: [
-                if (widget.offlineNotice != null) ...[
-                  Text(widget.offlineNotice!),
+    return PopScope(
+      canPop: _allowReaderExit,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_leaveReader());
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Reading')),
+        body: _loadingWork
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                controller: _scroll,
+                padding: const EdgeInsets.all(24),
+                children: [
+                  if (widget.offlineNotice != null) ...[
+                    Text(widget.offlineNotice!),
+                    const SizedBox(height: 12),
+                  ],
+                  Text(
+                    'Grade ${m.grade}',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
                   const SizedBox(height: 12),
-                ],
-                Text(
-                  'Grade ${m.grade}',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-                const SizedBox(height: 12),
-                if (widget.task.dueAt != null)
-                  Text('Due ${calendarDate(widget.task.dueAt!)}'),
-                Text(
-                  m.title,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Text('Text size'),
-                    Expanded(
-                      child: Slider(
-                        value: size,
-                        min: 16,
-                        max: 28,
-                        divisions: 6,
-                        label: '${size.round()}',
-                        onChanged: (v) {
-                          setState(() => size = v);
-                          _readingChanged();
-                        },
+                  if (widget.task.dueAt != null)
+                    Text('Due ${calendarDate(widget.task.dueAt!)}'),
+                  Text(
+                    m.title,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  if (widget.task.readAloudMode != null)
+                    ReadAloudPanel(
+                      task: widget.task,
+                      runtime: _audio,
+                      demo: widget.repository.isDemo,
+                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Text('Text size'),
+                      Expanded(
+                        child: Slider(
+                          value: size,
+                          min: 16,
+                          max: 28,
+                          divisions: 6,
+                          label: '${size.round()}',
+                          onChanged: (v) {
+                            setState(() => size = v);
+                            _readingChanged();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    _workStatus,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    m.passage,
+                    style: TextStyle(fontSize: size, height: 1.7),
+                  ),
+                  const SizedBox(height: 24),
+                  if (m.vocabulary.isNotEmpty) ...[
+                    Text(
+                      'Words to know',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    ...m.vocabulary.entries.map(
+                      (e) => ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(e.key),
+                        subtitle: Text(e.value),
                       ),
                     ),
                   ],
-                ),
-                Text(_workStatus, style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 12),
-                Text(m.passage, style: TextStyle(fontSize: size, height: 1.7)),
-                const SizedBox(height: 24),
-                if (m.vocabulary.isNotEmpty) ...[
-                  Text(
-                    'Words to know',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  ...m.vocabulary.entries.map(
-                    (e) => ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(e.key),
-                      subtitle: Text(e.value),
+                  const SizedBox(height: 24),
+                  if (!widget.allowQuiz)
+                    const Text(
+                      'Review questions here. Refresh the activity online for the latest submission status.',
+                    ),
+                  if (widget.quizResult != null)
+                    OutlinedButton(
+                      onPressed: () async {
+                        await _stopAudio();
+                        if (!context.mounted) return;
+                        await Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ResultScreen(result: widget.quizResult!),
+                          ),
+                        );
+                      },
+                      child: const Text('View quiz result'),
+                    ),
+                  if (widget.allowQuiz &&
+                      widget.task.readAloudMode != null &&
+                      !(_audio?.snapshot(widget.task.id).quizEligible ?? false))
+                    const Text('Save a usable recording to start the quiz.'),
+                  FilledButton(
+                    onPressed:
+                        widget.allowQuiz &&
+                            widget.task.readAloudMode != null &&
+                            !(_audio?.snapshot(widget.task.id).quizEligible ??
+                                false)
+                        ? null
+                        : () async {
+                            await _stopAudio();
+                            await _persistReading();
+                            if (!context.mounted) {
+                              return;
+                            }
+                            final done = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => QuizScreen(
+                                  task: widget.task,
+                                  repository: widget.repository,
+                                  readOnly: !widget.allowQuiz,
+                                ),
+                              ),
+                            );
+                            if (done == true && context.mounted) {
+                              await _leaveReader();
+                            }
+                          },
+                    child: Text(
+                      widget.allowQuiz ? 'Start quiz' : 'Review questions',
                     ),
                   ),
                 ],
-                const SizedBox(height: 24),
-                if (!widget.allowQuiz)
-                  const Text(
-                    'This saved activity was already submitted. Refresh the download while online for the latest result.',
-                  ),
-                FilledButton(
-                  onPressed: () async {
-                    await _persistReading();
-                    if (!context.mounted) {
-                      return;
-                    }
-                    final done = await Navigator.push<bool>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => QuizScreen(
-                          task: widget.task,
-                          repository: widget.repository,
-                          readOnly: !widget.allowQuiz,
-                        ),
-                      ),
-                    );
-                    if (done == true && context.mounted) {
-                      Navigator.pop(context);
-                    }
-                  },
-                  child: Text(
-                    widget.allowQuiz ? 'Start quiz' : 'Review questions',
-                  ),
-                ),
-              ],
-            ),
+              ),
+      ),
     );
   }
 }

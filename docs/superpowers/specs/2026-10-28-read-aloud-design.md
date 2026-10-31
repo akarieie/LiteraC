@@ -1,6 +1,6 @@
 # Read-aloud recording and teacher review
 
-Status: proposed implementation design, pending user review. The user approved teacher-selected read-aloud activities and the student recording/attempt-history/teacher-review direction. This document makes the remaining behavior concrete before implementation.
+Status: user-approved design, implemented in the read-aloud branch. Local automated checks and implementation evidence are recorded in the task reports; native device and hosted acceptance remain outstanding. See docs/READ_ALOUD.md for deployment and acceptance steps.
 
 ## Purpose and existing foundation
 
@@ -16,7 +16,7 @@ Extend the existing private server gateway for take authorization/history, final
 
 ## Teacher assignment controls
 
-The assignment dialog gets one **Read aloud** switch, off by default. When enabled it reveals **Practice** or **Assessed** mode; assessed is the proposed default. Practice permits three takes; assessed permits one unless the teacher grants another. These defaults follow the earlier project direction and are restated here for approval. The passage and quiz remain the same content.
+The assignment dialog gets one **Read aloud** switch, off by default. When enabled it reveals **Practice** or **Assessed** mode; assessed is the approved default. Practice permits three takes; assessed permits one unless the teacher grants another. These defaults follow the approved project direction. The passage and quiz remain the same content.
 
 Use an optional immutable `readAloudMode` assignment field with values `practice` or `assessed`. Missing means quiz-only. Update Firebase assignment validation, repository/model serializers, downloads and demo data together. Older saved downloads remain readable; a refreshed download brings the mode. Do not rewrite old assignments or make extra microphone prompts for quiz-only activities.
 
@@ -38,7 +38,7 @@ Store immutable identity/mode/start origin plus server-observed start time (wher
 
 The teacher sees counts and individual history, including starts with no received audio. Count distinct take IDs, not HTTP requests. An assessed retry is a teacher-owned, explicit, idempotent grant for one more take. It does not remove the prior take or its review. A grant cannot be duplicated by refresh/double tap. An assignment cannot have two active assessed sessions at once, including across devices. Abandoned/failed authorized sessions require an explicit teacher decision rather than silently restoring the allowance.
 
-Builder's proposed recovery policy: granting a retry closes any earlier server-authorized capture session as Superseded (without claiming the remote microphone has stopped); this is an explicit teacher decision, not an automatic timeout refund. The old take remains eligible for a delayed upload, so a saved/queued file is never invalidated merely because its receipt was late. Each server-authorized assessed take has a monotonically increasing ordinal. Both old and new accepted audio retain their own history/review/expiry, and the current-final pointer is the highest accepted ordinal, never the last upload to arrive. A late old file cannot replace the newer final. A user interface cannot guarantee that a disconnected or modified device stops its microphone; the server guarantees one current capture authorization and records supersession honestly.
+Approved recovery policy: granting a retry closes any earlier server-authorized capture session as Superseded (without claiming the remote microphone has stopped); this is an explicit teacher decision, not an automatic timeout refund. The old take remains eligible for a delayed upload, so a saved/queued file is never invalidated merely because its receipt was late. Each server-authorized assessed take has a monotonically increasing ordinal. Both old and new accepted audio retain their own history/review/expiry, and the current-final pointer is the highest accepted ordinal, never the last upload to arrive. A late old file cannot replace the newer final. A user interface cannot guarantee that a disconnected or modified device stops its microphone; the server guarantees one current capture authorization and records supersession honestly.
 
 Extend the current final-file ledger from one file per assignment to one immutable file per take, with an assignment-level current-final pointer. For an explicitly authorized assessed retake, the newer selected final becomes current after server acceptance; the old accepted audio keeps its original expiry and review. It is never overwritten. Quotas count all retained final objects. Practice permits one selected uploaded final for the assignment in the initial implementation; additional practice after final acceptance requires a new assignment, not silent replacement.
 
@@ -52,7 +52,7 @@ Show a confirmed received state only after the matching immutable file receipt i
 
 Quiz answers retain their existing separate durable queue and grading behavior. The quiz can begin once the required audio candidate is durably saved; its answers may sync before the audio. Display **Recording pending** until audio is server-confirmed. For a read-aloud activity, show fully completed only once both the quiz submission and final audio are received. A graded quiz result remains available independently and is never presented as an oral-fluency score. An expired or retention-deleted accepted audio still satisfies historical receipt/completion; a pending upload does not.
 
-Builder's proposed quiz/retake policy: once a valid candidate for this assignment has been durably saved, quiz eligibility and any existing quiz answers/result are preserved through retakes. Do not force students to repeat or replace immutable quiz submissions. Granting permission alone does not undo a completed activity. Starting a newly authorized assessed take makes that take the current required audio; show Retake pending until that ordinal is received, while retaining the quiz result and older recordings. A delayed upload of an older take remains accessible to the teacher but cannot satisfy the newer required ordinal. Cancelling/discarding a newer assessed take does not silently restore the old allowance; the teacher decides what to do next.
+Approved quiz/retake policy: once a valid candidate for this assignment has been durably saved, quiz eligibility and any existing quiz answers/result are preserved through retakes. Do not force students to repeat or replace immutable quiz submissions. Granting permission alone does not undo a completed activity. Starting a newly authorized assessed take makes that take the current required audio; show Retake pending until that ordinal is received, while retaining the quiz result and older recordings. A delayed upload of an older take remains accessible to the teacher but cannot satisfy the newer required ordinal. Cancelling/discarding a newer assessed take does not silently restore the old allowance; the teacher decides what to do next.
 
 ## Teacher review and feedback
 
@@ -76,4 +76,4 @@ Android compilation plus real microphone/permission/audio-focus/encoder/player/l
 
 ## Design check
 
-A fresh read-only builder review identified two missing decisions: delayed old uploads after a teacher retry, and preservation of quiz eligibility/results through retakes. The proposed recovery and quiz policies above resolve both explicitly. These are builder proposals for user review, not claims of prior user decisions. No implementation has begun under this design.
+A fresh read-only builder review identified two missing decisions: delayed old uploads after a teacher retry, and preservation of quiz eligibility/results through retakes. The user approved the recovery and quiz policies above. The implementation preserves late uploads and quiz evidence as specified; hosted and native-device acceptance limits remain explicit in docs/READ_ALOUD.md.

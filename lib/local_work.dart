@@ -194,7 +194,22 @@ class FileWorkStore extends WorkStore {
     final results = <SavedWork>[];
     await for (final file in folder.list()) {
       if (file is File && file.path.endsWith('.json')) {
-        results.add(_decode(await file.readAsString()));
+        try {
+          if (await file.length() > 2097152) throw const FormatException();
+          results.add(_decode(await file.readAsString()));
+        } catch (_) {
+          if (kind != 'audio') {
+            rethrow;
+          }
+          // Audio restore consumes report keys without treating them as IDs.
+          // Other kinds retain their existing read-error behavior.
+          // Keep damaged bytes untouched while healthy audio restores.
+          results.add(
+            SavedWork(file.uri.pathSegments.last, {
+              'unreadable': true,
+            }, DateTime.fromMillisecondsSinceEpoch(0)),
+          );
+        }
       }
     }
     results.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));

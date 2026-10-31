@@ -223,3 +223,137 @@ test("receipt exposes storage warnings at the planned thresholds", async () => {
     );
   }
 });
+test("read aloud actions use verified assignment mode and enforce roles, request limits and take UUIDs", async () => {
+  const f = fixture();
+  f.deps.access = async () => ({
+    studentId: "student",
+    teacherId: "teacher",
+    role: "student",
+    readAloudMode: "assessed",
+  });
+  const contexts: any[] = [];
+  f.deps.readAloud = async (action, context, body) => {
+    contexts.push({ action, context, body });
+    return { id: "00000000-0000-4000-8000-000000000001", receipt: null };
+  };
+  const req = (action: string, body: unknown) =>
+    f.handle(
+      new Request(`https://test?action=${action}&assignment=assignment`, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer valid",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+  const requestId = "00000000-0000-4000-8000-000000000002";
+  assert.equal(
+    (await req("start", { requestId, role: "teacher", mode: "practice" }))
+      .status,
+    200,
+  );
+  assert.equal(contexts[0].context.mode, "assessed");
+  assert.equal(contexts[0].context.studentId, "student");
+  assert.equal((await req("grant-retry", { requestId })).status, 403);
+  assert.equal(
+    (await req("review", { takeId: requestId, feedback: "Nice" })).status,
+    403,
+  );
+  assert.equal((await req("start", { requestId: "bad" })).status, 400);
+  assert.equal((await req("sync-takes", { takes: [] })).status, 409);
+  assert.equal(
+    (await f.handle(
+      new Request("https://test?action=status&assignment=assignment&take=bad", {
+        headers: { authorization: "Bearer valid" },
+      }),
+    )).status,
+    400,
+  );
+  assert.equal((await f.request("upload", audio())).status, 409);
+});
+test("JSON histories enforce body, event, timestamp and feedback bounds before persistence", async () => {
+  const f = fixture();
+  f.deps.access = async () => ({
+    studentId: "student",
+    teacherId: "teacher",
+    role: "student",
+    readAloudMode: "practice",
+  });
+  const req = (action: string, b: any) =>
+    f.handle(
+      new Request(`https://test?action=${action}&assignment=assignment`, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer valid",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(b),
+      }),
+    );
+  assert.equal(
+    (await req("sync-takes", { takes: Array(21).fill({}) })).status,
+    409,
+  );
+  assert.equal(
+    (await req("start", {
+      requestId: "00000000-0000-4000-8000-000000000001",
+      deviceStartedAt: "yesterday",
+    })).status,
+    400,
+  );
+  assert.equal(
+    (await req("transition", {
+      takeId: "00000000-0000-4000-8000-000000000001",
+      sequence: 65,
+      state: "received",
+    })).status,
+    400,
+  );
+  assert.equal(
+    (await req("sync-takes", { takes: [], padding: "x".repeat(262144) }))
+      .status,
+    413,
+  );
+  assert.equal(
+    (await f.handle(
+      new Request("https://test?action=start&assignment=assignment", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer valid",
+          "content-type": "application/json",
+        },
+        body: "not JSON",
+      }),
+    )).status,
+    400,
+  );
+});
+test("one consistent usage snapshot hydrates all take receipts without per-take database reads", async () => {
+  const f = fixture();
+  await f.request("upload", audio());
+  const row = await f.deps.find("assignment");
+  f.deps.access = async () => ({
+    studentId: "student",
+    teacherId: "teacher",
+    role: "student",
+    readAloudMode: "assessed",
+  });
+  f.deps.readAloud = async () => ({
+    takes: [{ id: "one", receipt: row }, { id: "two", receipt: row }],
+    legacyReceipt: row,
+  });
+  let reads = 0;
+  const usage = f.deps.usage;
+  f.deps.usage = async () => {
+    reads++;
+    return await usage();
+  };
+  const r = await f.handle(
+    new Request("https://test?action=takes&assignment=assignment", {
+      headers: { authorization: "Bearer valid" },
+    }),
+  );
+  assert.equal(r.status, 200);
+  assert.equal(reads, 1);
+});

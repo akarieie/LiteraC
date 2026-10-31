@@ -1,7 +1,16 @@
+import {
+  type TakeAction,
+  takeActions,
+  takeBody,
+  type TakeContext,
+  uuid,
+  validateTakeBody,
+} from "./read_aloud.ts";
 import { inspectAudio } from "./mp4.ts";
 
 export type Recording = {
   id: string;
+  take_id?: string | null;
   assignment_id: string;
   student_id: string;
   teacher_id: string;
@@ -13,26 +22,40 @@ export type Recording = {
   accepted_at: string | null;
   expires_at: string | null;
 };
-export type Reservation = Pick<
-  Recording,
-  | "assignment_id"
-  | "student_id"
-  | "teacher_id"
-  | "bytes"
-  | "duration_ms"
-  | "sha256"
->;
+export type Reservation =
+  & { take_id?: string }
+  & Pick<
+    Recording,
+    | "assignment_id"
+    | "student_id"
+    | "teacher_id"
+    | "bytes"
+    | "duration_ms"
+    | "sha256"
+  >;
 export type Dependencies = {
   verify: (token: string) => Promise<{ uid: string }>;
   access: (
     assignment: string,
     token: string,
     uid: string,
-  ) => Promise<{ studentId: string; teacherId: string; role: string }>;
+  ) => Promise<
+    {
+      studentId: string;
+      teacherId: string;
+      role: string;
+      readAloudMode?: string;
+    }
+  >;
+  readAloud?: (
+    action: TakeAction,
+    context: TakeContext,
+    body: any,
+  ) => Promise<any>;
   reserve: (data: Reservation) => Promise<Recording>;
   begin: (id: string) => Promise<Recording>;
   finish: (id: string, lease: string) => Promise<Recording>;
-  find: (assignment: string) => Promise<Recording | null>;
+  find: (assignment: string, take?: string) => Promise<Recording | null>;
   put: (row: Recording, bytes: Uint8Array) => Promise<boolean>;
   get: (row: Recording) => Promise<Uint8Array>;
   meter: (bytes: number) => Promise<void>;
@@ -118,6 +141,7 @@ async function boundedBody(request: Request): Promise<Uint8Array> {
 function metadata(row: Recording) {
   return {
     id: row.id,
+    ...(row.take_id ? { takeId: row.take_id } : {}),
     assignmentId: row.assignment_id,
     state: row.state,
     bytes: row.bytes,
@@ -129,8 +153,11 @@ function metadata(row: Recording) {
   };
 }
 export function createGateway(deps: Dependencies) {
-  async function receipt(row: Recording) {
-    const b = await deps.usage();
+  async function receiptData(
+    row: Recording,
+    snapshot?: Awaited<ReturnType<Dependencies["usage"]>>,
+  ) {
+    const b = snapshot ?? await deps.usage();
     const level = (used: number, capacity: number) =>
       used >= capacity * .9
         ? "blocked"
@@ -140,7 +167,7 @@ export function createGateway(deps: Dependencies) {
         ? "warning"
         : "normal";
     const currentMonth = new Date().toISOString().slice(0, 7);
-    return json({
+    return {
       ...metadata(row),
       usage: {
         storage: level(b.stored_bytes, b.capacity_bytes),
@@ -149,8 +176,9 @@ export function createGateway(deps: Dependencies) {
           b.egress_capacity_bytes,
         ),
       },
-    });
+    };
   }
+  const receipt = async (row: Recording) => json(await receiptData(row));
   return async (request: Request): Promise<Response> => {
     try {
       const url = new URL(request.url);
@@ -185,10 +213,13 @@ export function createGateway(deps: Dependencies) {
         );
         return json({ deleted, failed });
       }
-      if (!["status", "download", "upload"].includes(action)) {
+      if (!["status", "download", "upload", ...takeActions].includes(action)) {
         throw new Failure(400, "invalid-action");
       }
-      if (request.method !== (action === "status" ? "GET" : "POST")) {
+      if (
+        request.method !==
+          (["status", "takes"].includes(action) ? "GET" : "POST")
+      ) {
         throw new Failure(405, "method-not-allowed");
       }
       const authorization = request.headers.get("authorization") ?? "";
@@ -212,7 +243,58 @@ export function createGateway(deps: Dependencies) {
       if (!student && !teacher || action === "upload" && !student) {
         throw new Failure(403, "forbidden");
       }
+      const take = url.searchParams.get("take") ?? undefined;
+      if (take !== undefined && !uuid(take)) {
+        throw new Failure(400, "invalid-take");
+      }
+      if (takeActions.includes(action)) {
+        if (!access.readAloudMode) {
+          throw new Failure(409, "read-aloud-disabled");
+        }
+        if (
+          ["grant-retry", "review"].includes(action)
+            ? !teacher
+            : action !== "takes" && !student
+        ) throw new Failure(403, "forbidden");
+        if (action === "sync-takes" && access.readAloudMode !== "practice") {
+          throw new Failure(409, "practice-only");
+        }
+        if (action === "grant-retry" && access.readAloudMode !== "assessed") {
+          throw new Failure(409, "assessed-only");
+        }
+        const body = action === "takes" ? {} : await takeBody(request);
+        if (action !== "takes") validateTakeBody(action, body);
+        if (!deps.readAloud) throw Error("database-unavailable");
+        const result = await deps.readAloud(action as TakeAction, {
+          assignmentId: assignment,
+          studentId: access.studentId,
+          teacherId: access.teacherId,
+          mode: access.readAloudMode,
+        }, body);
+        // One budget read per response, even with a full retained take history.
+        let usage: ReturnType<Dependencies["usage"]> | undefined;
+        const hydrateReceipt = async (r: Recording) =>
+          await receiptData(r, await (usage ??= deps.usage()));
+        const hydrate = async (t: any) => ({
+          ...t,
+          receipt: t.receipt ? await hydrateReceipt(t.receipt) : null,
+        });
+        if (action === "start") return json(await hydrate(result));
+        return json({
+          ...result,
+          takes: await Promise.all(result.takes.map(hydrate)),
+          legacyReceipt: result.legacyReceipt
+            ? await hydrateReceipt(result.legacyReceipt)
+            : null,
+        });
+      }
       if (action === "upload") {
+        if (access.readAloudMode && !take) {
+          throw new Failure(409, "take-required");
+        }
+        if (!access.readAloudMode && take) {
+          throw new Failure(409, "read-aloud-disabled");
+        }
         if (
           request.headers.get("content-type")?.split(";")[0] !== "audio/mp4"
         ) throw new Failure(400, "invalid-audio");
@@ -220,6 +302,7 @@ export function createGateway(deps: Dependencies) {
         const media = inspectAudio(bytes);
         const hash = await digest(bytes);
         let row = await deps.reserve({
+          ...(take ? { take_id: take } : {}),
           assignment_id: assignment,
           student_id: access.studentId,
           teacher_id: access.teacherId,
@@ -244,7 +327,7 @@ export function createGateway(deps: Dependencies) {
         }
         return await receipt(await deps.finish(row.id, row.lease!));
       }
-      const row = await deps.find(assignment);
+      const row = await deps.find(assignment, take);
       if (!row) throw new Failure(404, "recording-not-found");
       if (
         row.student_id !== access.studentId ||
@@ -274,6 +357,23 @@ export function createGateway(deps: Dependencies) {
       const message = error instanceof Error ? error.message : "";
       const mapped: Record<string, number> = {
         "forbidden": 403,
+        "invalid-request": 400,
+        "invalid-take": 400,
+        "invalid-transition": 400,
+        "invalid-feedback": 400,
+        "request-too-large": 413,
+        "history-limit": 409,
+        "take-limit": 409,
+        "take-required": 409,
+        "read-aloud-disabled": 409,
+        "assessed-only": 409,
+        "practice-only": 409,
+        "retry-already-available": 409,
+        "take-not-found": 404,
+        "take-conflict": 409,
+        "transition-conflict": 409,
+        "sequence-conflict": 409,
+        "practice-final-exists": 409,
         "invalid-audio": 400,
         "storage-limit": 429,
         "egress-limit": 429,

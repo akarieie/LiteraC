@@ -78,6 +78,7 @@ class DemoRepository implements ReadingRepository {
             result != null ||
             _submissions.containsKey(task.id),
         dueAt: task.dueAt,
+        readAloudMode: task.readAloudMode,
       ),
       result: result,
       savedAt: DateTime.now(),
@@ -225,7 +226,12 @@ class DemoRepository implements ReadingRepository {
     String classId, {
     String? studentId,
     DateTime? dueAt,
+    String? readAloudMode,
   }) async {
+    if (readAloudMode != null &&
+        !['practice', 'assessed'].contains(readAloudMode)) {
+      throw ArgumentError.value(readAloudMode, 'readAloudMode');
+    }
     if (_user?.role != UserRole.teacher) {
       throw StateError('Teacher access required.');
     }
@@ -257,6 +263,7 @@ class DemoRepository implements ReadingRepository {
           student,
           classId: classId,
           dueAt: dueAt,
+          readAloudMode: readAloudMode,
         ),
       );
       added++;

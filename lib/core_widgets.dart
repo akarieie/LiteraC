@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'domain.dart';
 import 'practice.dart';
 import 'ui_details.dart';
+import 'read_aloud_scope.dart';
+import 'read_aloud_panel.dart';
+import 'recording_review_screen.dart';
 
 String practiceError(Object error) => error is StateError
     ? error.message
@@ -146,7 +150,8 @@ class _AssignmentDialogState extends State<AssignmentDialog> {
   int classIndex = 0;
   late String? studentId = widget.initialStudent;
   DateTime? dueAt;
-  bool busy = false;
+  bool busy = false, readAloud = false;
+  String readAloudMode = 'assessed';
   String? error;
   Future<void> save() async {
     if (busy) return;
@@ -160,6 +165,7 @@ class _AssignmentDialogState extends State<AssignmentDialog> {
         widget.classes[classIndex].id,
         studentId: studentId,
         dueAt: dueAt,
+        readAloudMode: readAloud ? readAloudMode : null,
       );
       if (mounted) {
         Navigator.pop(context, true);
@@ -258,6 +264,42 @@ class _AssignmentDialogState extends State<AssignmentDialog> {
                       ? '${room.students.length} enrolled students'
                       : 'One enrolled student',
                 ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Read aloud'),
+                  value: readAloud,
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => readAloud = value),
+                ),
+                if (readAloud) ...[
+                  DropdownButtonFormField<String>(
+                    initialValue: readAloudMode,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Recording mode',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'assessed',
+                        child: Text('Assessed'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'practice',
+                        child: Text('Practice'),
+                      ),
+                    ],
+                    onChanged: busy
+                        ? null
+                        : (value) => setState(() => readAloudMode = value!),
+                  ),
+                  Text(
+                    readAloudMode == 'assessed'
+                        ? 'One take. You can allow another later.'
+                        : 'Three practice takes. Offline starts are unverified.',
+                  ),
+                  const Text('Recording mode is fixed after assignment.'),
+                ],
                 TextButton.icon(
                   onPressed: busy ? null : chooseDate,
                   icon: const Icon(Icons.event_outlined),
@@ -416,30 +458,78 @@ class StudentDetailScreen extends StatefulWidget {
 }
 
 class _StudentDetailScreenState extends State<StudentDetailScreen> {
+  void _audioChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    readAloudFor(widget.repository)?.removeListener(_audioChanged);
+    super.dispose();
+  }
+
   List<ReadingResult> results = [];
   List<ReadingTask> tasks = [];
   bool loading = true;
   String? error;
+  int _refreshVersion = 0;
+  Set<String> _audioUnknown = {};
   @override
   void initState() {
     super.initState();
+    readAloudFor(widget.repository)?.addListener(_audioChanged);
     refresh();
   }
 
   Future<void> refresh() async {
+    final version = ++_refreshVersion;
+    final repository = widget.repository;
+    final studentId = widget.studentId;
+    bool current() =>
+        mounted &&
+        version == _refreshVersion &&
+        identical(repository, widget.repository) &&
+        studentId == widget.studentId;
     try {
-      final r = await widget.repository.results(),
-          t = await widget.repository.tasks();
-      if (mounted) {
+      final r = await repository.results(), t = await repository.tasks();
+      final audio = readAloudFor(repository);
+      if (current()) {
         setState(() {
-          results = r.where((r) => r.studentId == widget.studentId).toList();
+          results = r.where((r) => r.studentId == studentId).toList();
           tasks = t;
+          _audioUnknown = t
+              .where((task) => task.studentId == studentId)
+              .map((task) => task.id)
+              .toSet();
           loading = false;
           error = null;
         });
+        unawaited(() async {
+          for (final task in t.where((task) => task.studentId == studentId)) {
+            if (!current() ||
+                audio == null ||
+                !audio.active ||
+                !identical(readAloudFor(repository), audio)) {
+              return;
+            }
+            if (audio.recording) continue;
+            await audio.load(task);
+            if (!current() ||
+                !audio.active ||
+                !identical(readAloudFor(repository), audio)) {
+              return;
+            }
+            if (!audio.recording &&
+                audio.available &&
+                audio.snapshot(task.id).history != null &&
+                audio.snapshot(task.id).errorCode == null) {
+              setState(() => _audioUnknown.remove(task.id));
+            }
+          }
+        }());
       }
     } catch (_) {
-      if (mounted) {
+      if (current()) {
         setState(() {
           loading = false;
           error = 'Could not load student results. Try again.';
@@ -533,6 +623,90 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 ),
                 const SizedBox(height: 16),
                 CoreProgressPanel(results: results),
+                const SizedBox(height: 20),
+                Text(
+                  'Recordings',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                if (_audioUnknown.isNotEmpty)
+                  const Text('Recording status unknown or still checking.'),
+                if (!tasks.any(
+                      (t) =>
+                          t.studentId == widget.studentId &&
+                          (t.readAloudMode != null ||
+                              readAloudFor(
+                                    widget.repository,
+                                  )?.snapshot(t.id).history?.legacyReceipt !=
+                                  null),
+                    ) &&
+                    _audioUnknown.isEmpty)
+                  const Text('No read-aloud activities assigned.'),
+                for (final task in tasks.where(
+                  (t) =>
+                      t.studentId == widget.studentId &&
+                      (t.readAloudMode != null ||
+                          readAloudFor(
+                                widget.repository,
+                              )?.snapshot(t.id).history?.legacyReceipt !=
+                              null),
+                ))
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            task.material.title,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (readAloudFor(widget.repository)
+                              case final audio?) ...[
+                            if (_audioUnknown.contains(task.id))
+                              const Text('Recording status unknown')
+                            else ...[
+                              Text(audioCompletion(audio.snapshot(task.id))),
+                              Text(
+                                audio
+                                            .snapshot(task.id)
+                                            .history
+                                            ?.legacyReceipt !=
+                                        null
+                                    ? 'Legacy recording · Take count unavailable'
+                                    : '${audioHistory(audio.snapshot(task.id)).length} takes',
+                              ),
+                              for (final take in audioHistory(
+                                audio.snapshot(task.id),
+                              ))
+                                if (take.receipt != null)
+                                  Text(
+                                    'Take ${take.ordinal} · ${audioReceiptLabel(take.receipt!)}',
+                                  ),
+                            ],
+                          ] else
+                            const Text(
+                              'Real recording is unavailable in this session.',
+                            ),
+                          TextButton(
+                            onPressed: () async {
+                              await Navigator.push<void>(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => RecordingReviewScreen(
+                                    repository: widget.repository,
+                                    task: task,
+                                    studentName: widget.name,
+                                  ),
+                                ),
+                              );
+                              if (mounted) await refresh();
+                            },
+                            child: const Text('Open recording'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
     );
