@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'auth_layout.dart' show authInk;
 
 ThemeData readingTheme() {
   final colors = ColorScheme.fromSeed(
@@ -40,20 +41,39 @@ ThemeData readingTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: authInk,
+        foregroundColor: Colors.white,
         minimumSize: const Size(0, 50),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const StadiumBorder(),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: authInk,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 50),
+        shape: const StadiumBorder(),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: colors.primary,
+        minimumSize: const Size(48, 48),
+        shape: const StadiumBorder(),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        foregroundColor: colors.primary,
         minimumSize: const Size(0, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        side: const BorderSide(color: Color(0xFFB8CDC7)),
+        shape: const StadiumBorder(),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: const Color(0xFFDCEFE7),
+      indicatorColor: const Color(0xFFFEEFA0),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.all(
         const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
@@ -132,10 +152,6 @@ class WelcomeCard extends StatelessWidget {
         const SizedBox(height: 22),
         FilledButton.icon(
           onPressed: onPressed,
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFE2EDB8),
-            foregroundColor: const Color(0xFF173D34),
-          ),
           icon: const Icon(Icons.arrow_forward_rounded, size: 19),
           label: Text(label),
         ),

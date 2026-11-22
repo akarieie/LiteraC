@@ -216,6 +216,8 @@ class _LoginScreenState extends State<LoginScreen> {
         : AuthLayout(
             key: const ValueKey('login'),
             title: 'LOG IN',
+            panelColor: const Color(0xFFFEEFA0),
+            buttonColor: authInk,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -334,7 +336,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           TextButton(
                             onPressed: _busy ? null : _register,
                             style: TextButton.styleFrom(
-                              backgroundColor: const Color(0xFFFFAA78),
+                              foregroundColor: authInk,
+                              side: const BorderSide(color: authInk),
                               minimumSize: const Size.fromHeight(52),
                               elevation: 0,
                               shape: const StadiumBorder(),

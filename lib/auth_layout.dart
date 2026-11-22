@@ -9,10 +9,16 @@ class AuthLayout extends StatelessWidget {
     required this.title,
     required this.child,
     this.onBack,
+    this.backgroundColor = Colors.white,
+    this.panelColor = authPeach,
+    this.buttonColor = authInk,
   });
   final String title;
   final Widget child;
   final VoidCallback? onBack;
+  final Color backgroundColor;
+  final Color panelColor;
+  final Color buttonColor;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +64,7 @@ class AuthLayout extends StatelessWidget {
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFC45116),
+            backgroundColor: buttonColor,
             foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(52),
             elevation: 3,
@@ -78,7 +84,7 @@ class AuthLayout extends StatelessWidget {
         ),
       ),
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: backgroundColor,
         body: SafeArea(
           bottom: false,
           child: LayoutBuilder(
@@ -123,12 +129,12 @@ class AuthLayout extends StatelessWidget {
                             ? constraints.maxHeight - 88
                             : 0),
                       ),
-                      decoration: const BoxDecoration(
-                        color: authPeach,
-                        borderRadius: BorderRadius.vertical(
+                      decoration: BoxDecoration(
+                        color: panelColor,
+                        borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(48),
                         ),
-                        boxShadow: [
+                        boxShadow: const [
                           BoxShadow(
                             color: Color(0x33000000),
                             blurRadius: 9,
@@ -247,7 +253,8 @@ class _WelcomeStartState extends State<WelcomeStart> {
                         key: const Key('welcome-continue'),
                         onPressed: widget.onContinue,
                         style: TextButton.styleFrom(
-                          foregroundColor: authInk,
+                          backgroundColor: authInk,
+                          foregroundColor: Colors.white,
                           padding: const EdgeInsets.all(16),
                         ),
                         child: const Column(

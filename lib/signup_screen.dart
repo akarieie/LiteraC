@@ -76,6 +76,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
     canPop: !_busy,
     child: AuthLayout(
       title: _finishing ? 'FINISH PROFILE' : 'SIGN UP',
+      panelColor: const Color(0xFFFEEFA0),
+      buttonColor: authInk,
       onBack: _busy ? null : () => Navigator.pop(context),
       child: AutofillGroup(
         onDisposeAction: AutofillContextAction.cancel,
@@ -216,7 +218,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
               const SizedBox(height: 16),
               TextButton(
                 style: TextButton.styleFrom(
-                  backgroundColor: const Color(0xFFFFAA78),
+                  foregroundColor: authInk,
+                  side: const BorderSide(color: authInk),
                   minimumSize: const Size.fromHeight(52),
                   shape: const StadiumBorder(),
                 ),

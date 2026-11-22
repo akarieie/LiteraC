@@ -1392,6 +1392,11 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                                           context,
                                         ).colorScheme.secondaryContainer
                                       : null,
+                                  foregroundColor: answers[entry.$1] == o.$1
+                                      ? Theme.of(
+                                          context,
+                                        ).colorScheme.onSecondaryContainer
+                                      : null,
                                   alignment: Alignment.centerLeft,
                                   minimumSize: const Size(double.infinity, 48),
                                 ),
