@@ -52,13 +52,11 @@ class ReadingTask {
     this.classId = '',
     this.submitted = false,
     this.dueAt,
-    this.readAloudMode,
   });
   final String id, studentId;
   final String classId;
   final bool submitted;
   final DateTime? dueAt;
-  final String? readAloudMode;
   final ReadingMaterial material;
 }
 
@@ -145,7 +143,6 @@ abstract class ReadingRepository {
     String classId, {
     String? studentId,
     DateTime? dueAt,
-    String? readAloudMode,
   });
   Future<ReadingResult> submit(
     ReadingTask task,

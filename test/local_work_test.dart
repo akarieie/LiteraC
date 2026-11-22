@@ -100,27 +100,6 @@ void main() {
       expect(await File(file.path).readAsString(), '{broken');
     },
   );
-  test(
-    'corrupt material listing fails without exposing an audio report key as a draft',
-    () async {
-      final session = store().forAccount('teacher');
-      await session.write('material', 'draft', {'title': 'Original'});
-      final file = await temp
-          .list(recursive: true)
-          .where((e) => e is File && e.path.endsWith('.json'))
-          .cast<File>()
-          .single;
-      await file.writeAsString('{broken');
-      await expectLater(session.list('material'), throwsFormatException);
-      expect(await file.readAsString(), '{broken');
-      await session.write('material', 'draft', {'title': 'Recovered'});
-      final drafts = await session.list('material');
-      expect(drafts.single.id, 'draft');
-      expect(drafts.single.value['title'], 'Recovered');
-      await session.remove('material', drafts.single.id);
-      expect(await session.list('material'), isEmpty);
-    },
-  );
   test('an I/O failure does not poison later save operations', () async {
     var fail = true;
     final backend = FileWorkStore(

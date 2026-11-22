@@ -21,11 +21,3 @@ lib/firebase_options.dart
 pilot-config.json
 pilot-target.json
 coverage/
-
-# Local implementation scratch and administrator credentials
-.superpowers/
-.git-link-before-recovery
-*-admin.json
-*.secrets.env
-supabase/.temp/
-supabase/.branches/

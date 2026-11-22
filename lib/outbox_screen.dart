@@ -5,7 +5,6 @@ import 'screens.dart';
 import 'downloads_screen.dart';
 import 'submission_outbox.dart';
 import 'ui_details.dart';
-import 'read_aloud_scope.dart';
 
 class OutboxScreen extends StatefulWidget {
   const OutboxScreen({
@@ -112,13 +111,7 @@ class _OutboxScreenState extends State<OutboxScreen> {
           child: FilledButton.icon(
             onPressed: widget.outbox.syncing
                 ? null
-                : () async {
-                    await Future.wait([
-                      widget.outbox.sync(manual: true),
-                      if (readAloudFor(widget.repository) case final audio?)
-                        audio.syncNow(),
-                    ]);
-                  },
+                : () => widget.outbox.sync(manual: true),
             icon: const Icon(Icons.sync),
             label: Text(widget.outbox.syncing ? 'Sending…' : 'Sync now'),
           ),

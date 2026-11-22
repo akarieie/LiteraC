@@ -126,7 +126,6 @@ class OutboxEntry {
               bundle.task.studentId,
               classId: bundle.task.classId,
               dueAt: bundle.task.dueAt,
-              readAloudMode: bundle.task.readAloudMode,
               submitted: true,
             ),
             savedAt: bundle.savedAt,

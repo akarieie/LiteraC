@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   flutter:
-    needs: [rules, recordings]
+    needs: rules
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -74,17 +74,3 @@ jobs:
       - run: npm ci
         working-directory: rules-test
       - run: ./rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-reading-circle 'cd rules-test && npm test'
-  recordings:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm ci
-        working-directory: supabase
-      - run: npm test
-        working-directory: supabase
-      - run: ./node_modules/.bin/deno check --node-modules-dir=manual functions/recording-gateway/index.ts
-        working-directory: supabase

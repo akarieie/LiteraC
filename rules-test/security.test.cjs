@@ -231,17 +231,3 @@ test('profile management changes only own display name; roles and other accounts
   await assertFails(updateDoc(doc(teacher,'users','student'),{displayName:'Other account'}));
   await assertFails(deleteDoc(doc(student,'users','student')));
 });
-test('read-aloud mode is optional, constrained and immutable for teachers and students',async()=>{
- await assertSucceeds(updateDoc(doc(db('student'),'users','student'),{displayName:'student'}));
- const r=await room(); await enroll(r);
- for(const mode of [undefined,'practice','assessed',null,'other',true]) {
-  const mid=await publish(),id=r.id+'_'+mid+'_student';
-  const value={teacherId:'teacher',studentId:'student',classId:r.id,materialId:mid,material,dueAtMs:null,...(mode===undefined?{}:{readAloudMode:mode})};
-  const ref=doc(db('teacher'),'assignments',id);
-  if(mode===undefined||mode==='practice'||mode==='assessed') {
-   await assertSucceeds(setDoc(ref,value));
-   await assertFails(updateDoc(ref,{readAloudMode:mode==='practice'?'assessed':'practice'}));
-   await assertFails(updateDoc(doc(db('student'),'assignments',id),{readAloudMode:'practice'}));
-  }else await assertFails(setDoc(ref,value));
- }
-});

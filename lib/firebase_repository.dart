@@ -11,13 +11,9 @@ import 'offline_session.dart';
 import 'sqlite_work_store.dart';
 import 'submission_outbox.dart';
 import 'submission_transport.dart';
-import 'recording_service.dart';
 
 class FirebaseReadingRepository
-    implements ReadingRepository, QueuedSubmissionSender, RecordingProvider {
-  FirebaseReadingRepository({this.recordings});
-  @override
-  final RecordingService? recordings;
+    implements ReadingRepository, QueuedSubmissionSender {
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
   ReaderUser? _user;
@@ -117,7 +113,6 @@ class FirebaseReadingRepository
         ),
         user.id,
         classId: m['classId'] as String? ?? '',
-        readAloudMode: m['readAloudMode'] as String?,
         submitted: submission.exists || result.exists,
         dueAt: m['dueAtMs'] == null
             ? null
@@ -319,7 +314,6 @@ class FirebaseReadingRepository
         ),
         m['studentId'] as String,
         classId: m['classId'] as String? ?? '',
-        readAloudMode: m['readAloudMode'] as String?,
         submitted: submitted.contains(d.id),
         dueAt: m['dueAtMs'] == null
             ? null
@@ -474,12 +468,7 @@ class FirebaseReadingRepository
     String classId, {
     String? studentId,
     DateTime? dueAt,
-    String? readAloudMode,
   }) async {
-    if (readAloudMode != null &&
-        !['practice', 'assessed'].contains(readAloudMode)) {
-      throw ArgumentError.value(readAloudMode, 'readAloudMode');
-    }
     final room = (await _db.collection('classes').doc(classId).get()).data()!;
     final material = (await _db.collection('materials').doc(materialId).get())
         .data()!;
@@ -521,7 +510,6 @@ class FirebaseReadingRepository
           'materialId': materialId,
           'material': material,
           'dueAtMs': dueAt?.millisecondsSinceEpoch,
-          'readAloudMode': ?readAloudMode,
         });
       }
     });
@@ -578,7 +566,6 @@ class FirebaseReadingRepository
       ),
       m['studentId'] as String,
       classId: m['classId'] as String? ?? '',
-      readAloudMode: m['readAloudMode'] as String?,
     );
     const online = GetOptions(source: Source.server);
     try {
