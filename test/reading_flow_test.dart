@@ -109,6 +109,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Submissions'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View result'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('View result'));
     await tester.pumpAndSettle();
     expect(find.text('5 / 5'), findsOneWidget);

@@ -61,7 +61,7 @@ Only SDK caching is present. Submissions require an online transaction and are c
 
 ## Legacy backend
 
-`functions/` is retained as historical source only. It is absent from `firebase.json`, unused by the Flutter app, and not deployed or invoked by active workflows. Do not deploy it for this Spark project. Old Functions-era attempts/classes are not migrated by this milestone; start with a fresh development database.
+The historical Functions source has been removed. This Spark app uses direct Firestore access; `firebase.json` deploys only Firestore rules and indexes. Old Functions-era attempts/classes are not migrated by this milestone; start with a fresh development database.
 
 ## Sources
 

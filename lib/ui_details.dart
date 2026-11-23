@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'design.dart';
 
+void message(BuildContext context, Object text) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$text')));
+}
+
 Future<void> showUiDetails(
   BuildContext context,
   String title,
