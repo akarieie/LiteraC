@@ -115,7 +115,7 @@ void main() {
     expect(repo.email, 'reader@example.com');
     expect(repo.password, 'Reading123!');
     expect(repo.role, UserRole.student);
-    expect(find.text('Hello, New Reader.'), findsOneWidget);
+    expect(find.text('For New Reader'), findsOneWidget);
   });
   testWidgets('teacher selection routes to teacher workspace', (tester) async {
     final repo = RegistrationRepository();
@@ -170,7 +170,7 @@ void main() {
       ..failure = const AuthenticationFailure('profile-incomplete');
     await open(tester, repo);
     await fill(tester, teacher: true);
-    expect(find.text('FINISH PROFILE'), findsOneWidget);
+    expect(find.text('Finish profile'), findsOneWidget);
     expect(find.byKey(const Key('signup-password')), findsNothing);
     await tester.ensureVisible(find.text('Finish setup'));
     await tester.tap(find.text('Finish setup'));
@@ -190,13 +190,13 @@ void main() {
         await tester.tap(find.byKey(const Key('welcome-continue')));
         await tester.pumpAndSettle();
       }
-      expect(find.text('FINISH PROFILE'), findsOneWidget);
+      expect(find.text('Finish profile'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('signup-name')), 'Recovered');
       await tester.tap(find.text('Finish setup'));
       await tester.pumpAndSettle();
       expect(repo.completions, 1);
       expect(repo.registrations, 0);
-      expect(find.text('Hello, Recovered.'), findsOneWidget);
+      expect(find.text('For Recovered'), findsOneWidget);
     },
   );
   testWidgets('canceling unfinished setup signs out and returns to login', (
@@ -209,6 +209,7 @@ void main() {
       await tester.tap(find.byKey(const Key('welcome-continue')));
       await tester.pumpAndSettle();
     }
+    await tester.ensureVisible(find.text('Back to sign in'));
     await tester.tap(find.text('Back to sign in'));
     await tester.pumpAndSettle();
     expect(repo.signOuts, 1);
@@ -257,7 +258,7 @@ void main() {
         const ReaderUser('new', 'New Reader', UserRole.student),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Hello, New Reader.'), findsOneWidget);
+      expect(find.text('For New Reader'), findsOneWidget);
     },
   );
   testWidgets('sign-in to an unfinished account opens profile setup', (
@@ -282,7 +283,7 @@ void main() {
     await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
-    expect(find.text('FINISH PROFILE'), findsOneWidget);
+    expect(find.text('Finish profile'), findsOneWidget);
     expect(repo.registrations, 0);
   });
 }

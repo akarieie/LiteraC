@@ -145,18 +145,18 @@ class _AccountScreenState extends State<AccountScreen> {
                     : _user.name.characters.first.toUpperCase()),
                 style: const TextStyle(
                   fontSize: 30,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Text(
             _user.name,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineSmall,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             _user.role == UserRole.teacher ? 'Teacher' : 'Student',
             textAlign: TextAlign.center,
@@ -209,7 +209,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            'SIGN-IN & SECURITY',
+            'Sign-in & security',
             style: Theme.of(context).textTheme.labelMedium,
           ),
           const SizedBox(height: 12),

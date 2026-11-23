@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design.dart';
 import 'domain.dart';
 import 'offline_library.dart';
 import 'screens.dart';
@@ -194,7 +195,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   if (d == null) {
                     return Card(
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(20),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -211,7 +212,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   }
                   return Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -272,10 +273,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                               ),
                             ],
                           ),
-                          Text(
-                            'Grade ${d.task.material.grade}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
+                          ReadingLabel('Grade ${d.task.material.grade}'),
                           const SizedBox(height: 8),
                           Text(
                             d.result != null
@@ -293,7 +291,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                             'Saved copy · May be outdated',
                             style: TextStyle(fontSize: 12),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           FilledButton(
                             onPressed: busy
                                 ? null

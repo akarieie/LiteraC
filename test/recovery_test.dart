@@ -145,7 +145,13 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await mount(tester, QuizScreen(task: task(), repository: repo));
-      expect(find.text('✓ B'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(OutlinedButton, 'B'),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsOneWidget,
+      );
       await reveal(tester, find.text('Submit answers'));
       await tester.tap(find.text('Submit answers'));
       await tester.pumpAndSettle();

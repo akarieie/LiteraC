@@ -5,6 +5,7 @@ import 'domain.dart';
 import 'screens.dart';
 import 'signup_screen.dart';
 import 'auth_layout.dart';
+import 'design.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.repository});
@@ -196,12 +197,12 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 380),
+        : const Duration(milliseconds: 180),
     transitionBuilder: (child, animation) => FadeTransition(
       opacity: animation,
       child: SlideTransition(
         position: Tween<Offset>(
-          begin: const Offset(0, .12),
+          begin: const Offset(0, .02),
           end: Offset.zero,
         ).animate(animation),
         child: child,
@@ -215,16 +216,16 @@ class _LoginScreenState extends State<LoginScreen> {
           )
         : AuthLayout(
             key: const ValueKey('login'),
-            title: 'LOG IN',
-            panelColor: const Color(0xFFFEEFA0),
-            buttonColor: authInk,
+            title: 'Log in',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Welcome back.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  'Your student or teacher workspace',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: ReadingColors.secondary,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 if (_restoring)
@@ -337,10 +338,12 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: _busy ? null : _register,
                             style: TextButton.styleFrom(
                               foregroundColor: authInk,
-                              side: const BorderSide(color: authInk),
+                              side: const BorderSide(color: ReadingColors.line),
                               minimumSize: const Size.fromHeight(52),
                               elevation: 0,
-                              shape: const StadiumBorder(),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                             child: const Text('Create an account'),
                           ),
@@ -375,7 +378,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 8),
                           const Text(
-                            'DEMO MODE • No real school accounts. Sample data resets when the app restarts.',
+                            'Demo mode. No real school accounts. Sample data resets when the app restarts.',
                           ),
                           const SizedBox(height: 12),
                           const SelectableText(
@@ -425,14 +428,14 @@ class AuthNotice extends StatelessWidget {
       decoration: BoxDecoration(
         color: isError
             ? Theme.of(context).colorScheme.errorContainer
-            : Theme.of(context).colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(12),
+            : ReadingColors.raised,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(isError ? Icons.error_outline : Icons.info_outline, size: 20),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(child: Text(text)),
         ],
       ),
@@ -504,7 +507,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   const Icon(
                     Icons.mark_email_read_outlined,
                     size: 56,
-                    color: Color(0xFF205B52),
+                    color: ReadingColors.amber,
                   ),
                   const SizedBox(height: 24),
                   Text(

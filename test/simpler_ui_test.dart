@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reading_practice/auth.dart';
 import 'package:reading_practice/demo_repository.dart';
 import 'package:reading_practice/domain.dart';
+import 'package:reading_practice/design.dart';
 import 'package:reading_practice/screens.dart';
 
 class OfflineHomeRepository extends DemoRepository {
@@ -39,6 +40,7 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
+          theme: readingTheme(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,
@@ -81,6 +83,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        theme: readingTheme(),
         home: HomeScreen(repository: repo, user: user),
       ),
     );
@@ -110,6 +113,7 @@ void main() {
         );
         await tester.pumpWidget(
           MaterialApp(
+            theme: readingTheme(),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
                 context,
@@ -146,6 +150,7 @@ void main() {
     final before = (await repo.tasks()).length;
     await tester.pumpWidget(
       MaterialApp(
+        theme: readingTheme(),
         home: HomeScreen(repository: repo, user: user),
       ),
     );
@@ -178,6 +183,7 @@ void main() {
       );
       await tester.pumpWidget(
         MaterialApp(
+          theme: readingTheme(),
           home: HomeScreen(repository: repo, user: user),
         ),
       );
@@ -207,6 +213,7 @@ void main() {
     final task = (await repo.tasks()).first;
     await tester.pumpWidget(
       MaterialApp(
+        theme: readingTheme(),
         home: HomeScreen(repository: repo, user: user),
       ),
     );
@@ -233,6 +240,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        theme: readingTheme(),
         home: HomeScreen(repository: repo, user: user),
       ),
     );

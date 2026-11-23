@@ -75,9 +75,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: AuthLayout(
-      title: _finishing ? 'FINISH PROFILE' : 'SIGN UP',
-      panelColor: const Color(0xFFFEEFA0),
-      buttonColor: authInk,
+      title: _finishing ? 'Finish profile' : 'Sign up',
       onBack: _busy ? null : () => Navigator.pop(context),
       child: AutofillGroup(
         onDisposeAction: AutofillContextAction.cancel,
@@ -189,7 +187,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               if (widget.repository.isDemo) ...[
                 const SizedBox(height: 16),
                 const Text(
-                  'DEMO MODE • Account creation is available in the connected app only.',
+                  'Demo mode. Account creation is available in the connected app only.',
                 ),
               ],
               if (_error != null) ...[
@@ -206,6 +204,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ],
               const SizedBox(height: 24),
               FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
                 onPressed: _busy || widget.repository.isDemo ? null : _submit,
                 child: Text(
                   _busy
@@ -221,7 +222,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   foregroundColor: authInk,
                   side: const BorderSide(color: authInk),
                   minimumSize: const Size.fromHeight(52),
-                  shape: const StadiumBorder(),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 onPressed: _busy ? null : () => Navigator.pop(context),
                 child: const Text('Back to sign in'),

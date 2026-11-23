@@ -101,7 +101,7 @@ void main() {
       await tester.tap(find.text('Review'));
       await tester.pumpAndSettle();
       expect(find.text('Submit answers'), findsNothing);
-      expect(find.textContaining('✓ '), findsWidgets);
+      expect(find.byIcon(Icons.check), findsWidgets);
       await tester.pumpWidget(const SizedBox());
     },
   );

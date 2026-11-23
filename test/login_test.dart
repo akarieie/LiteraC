@@ -145,7 +145,7 @@ void main() {
             .text,
         isEmpty,
       );
-      expect(find.text('Welcome back.'), findsOneWidget);
+      expect(find.text('Your student or teacher workspace'), findsOneWidget);
     },
   );
   testWidgets('invalid credentials show a safe error without navigating', (
@@ -161,7 +161,7 @@ void main() {
       findsOneWidget,
     );
     expect(repo.receivedEmail, DemoAccounts.studentEmail);
-    expect(find.text('Hello, Alex.'), findsNothing);
+    expect(find.text('For Alex'), findsNothing);
     expect(
       tester
           .widget<FilledButton>(find.widgetWithText(FilledButton, 'Sign in'))
@@ -210,7 +210,7 @@ void main() {
     final repo = DemoRepository();
     await repo.signIn(DemoAccounts.studentEmail, DemoAccounts.password);
     await openLogin(tester, repo);
-    expect(find.text('Hello, Alex.'), findsOneWidget);
+    expect(find.text('For Alex'), findsOneWidget);
     await openAccountLogout(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
