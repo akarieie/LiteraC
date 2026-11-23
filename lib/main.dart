@@ -6,22 +6,35 @@ import 'domain.dart';
 import 'login_screen.dart';
 import 'design.dart';
 
+// Public Android client configuration; build flags can target another project.
+const demoMode = bool.fromEnvironment('DEMO_MODE', defaultValue: false);
+const firebaseOptions = FirebaseOptions(
+  apiKey: String.fromEnvironment(
+    'FIREBASE_API_KEY',
+    defaultValue: 'AIzaSyAljzJ4QGhYOyzZOJ1ds2xhJjEkBx5_c2c',
+  ),
+  appId: String.fromEnvironment(
+    'FIREBASE_APP_ID',
+    defaultValue: '1:969155961120:android:5f9e4721c77ecd10cf7745',
+  ),
+  messagingSenderId: String.fromEnvironment(
+    'FIREBASE_SENDER_ID',
+    defaultValue: '969155961120',
+  ),
+  projectId: String.fromEnvironment(
+    'FIREBASE_PROJECT_ID',
+    defaultValue: 'reading-1eb24',
+  ),
+);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  const demo = bool.fromEnvironment('DEMO_MODE', defaultValue: true);
   ReadingRepository repository;
-  if (demo) {
+  if (demoMode) {
     repository = DemoRepository();
   } else {
     try {
-      await Firebase.initializeApp(
-        options: const FirebaseOptions(
-          apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
-          appId: String.fromEnvironment('FIREBASE_APP_ID'),
-          messagingSenderId: String.fromEnvironment('FIREBASE_SENDER_ID'),
-          projectId: String.fromEnvironment('FIREBASE_PROJECT_ID'),
-        ),
-      );
+      await Firebase.initializeApp(options: firebaseOptions);
       repository = FirebaseReadingRepository();
     } catch (_) {
       runApp(

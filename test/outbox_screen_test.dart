@@ -98,6 +98,8 @@ void main() {
       await tester.tap(find.text('Submissions'));
       await tester.pumpAndSettle();
       expect(find.text('Waiting to send'), findsWidgets);
+      await tester.ensureVisible(find.text('Review'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Review'));
       await tester.pumpAndSettle();
       expect(find.text('Submit answers'), findsNothing);

@@ -2,6 +2,19 @@
 
 Flutter Android starter with student and teacher experiences, sample-data mode, Firebase backend, tests, and GitHub Actions. **This implements the login and core reading workflows, not the complete specification.** App name: LiteraC.
 
+## Run the live app
+
+Normal runs and APK builds use the existing Firebase backend `reading-1eb24`:
+
+```bash
+flutter run
+flutter build apk --debug
+```
+
+Install `build/app/outputs/flutter-apk/app-debug.apk` on your phone to replace the demo build. Sign in with a real backend account or create an account. Firebase Email/Password authentication and Firestore rules must be configured as described in [Firebase setup](docs/FIREBASE.md).
+
+The public Android Firebase settings are the defaults in `lib/main.dart`; explicit `FIREBASE_*` build flags still override them. Demo mode requires `--dart-define=DEMO_MODE=true`.
+
 ## Run the sample-data app
 
 Install **Flutter 3.38.5** and Android tooling. From this folder:
@@ -43,7 +56,6 @@ See [Firebase setup](docs/FIREBASE.md), [CI/CD setup](docs/CI_CD.md), and [imple
 ## Project layout
 
 - `lib/`: Flutter screens, domain types, memory and Firebase repositories.
-- `functions/`: historical Functions backend; unused and excluded from deployment in the Spark version.
 - `firestore.rules`: validated student submissions and teacher-only authoring, enrollment, assignment and grading.
 - `rules-test/`: Firestore emulator access tests.
 - `tool/`: Android scaffold and release configuration scripts.
