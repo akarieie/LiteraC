@@ -16,15 +16,15 @@ void main() {
       const Offset(0, -180),
     );
     await tester.pumpAndSettle();
-    expect(find.text('LOG IN'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
     expect(find.byKey(const Key('login-email')), findsOneWidget);
     await tester.ensureVisible(find.text('Create an account'));
     await tester.tap(find.text('Create an account'));
     await tester.pumpAndSettle();
-    expect(find.text('SIGN UP'), findsOneWidget);
+    expect(find.text('Sign up'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('LOG IN'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
   });
 
   for (final width in [320.0, 390.0, 430.0]) {

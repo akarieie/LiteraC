@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design.dart';
 import 'domain.dart';
 import 'practice.dart';
 import 'ui_details.dart';
@@ -27,7 +28,7 @@ class MaterialPreviewScreen extends StatelessWidget {
       children: [
         Text(material.title, style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 8),
-        Text(
+        ReadingLabel(
           'Grade ${material.grade} • ${material.language} • ${material.difficulty}',
         ),
         const SizedBox(height: 20),
@@ -57,7 +58,7 @@ class MaterialPreviewScreen extends StatelessWidget {
         ...material.questions.indexed.map(
           (entry) => Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -335,7 +336,7 @@ class CoreProgressPanel extends StatelessWidget {
         if (latest != null)
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -349,7 +350,7 @@ class CoreProgressPanel extends StatelessWidget {
                   const SizedBox(height: 12),
                   ...evidence.skills.entries.map(
                     (e) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.only(bottom: 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -375,7 +376,7 @@ class CoreProgressPanel extends StatelessWidget {
         ...history.map(
           (r) => Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -490,7 +491,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
               padding: const EdgeInsets.all(20),
               children: [
                 if (widget.repository.isDemo)
-                  const Text('DEMO • Sample activity results'),
+                  const Text('Demo · Sample activity results'),
                 Text(
                   'Student progress',
                   style: Theme.of(context).textTheme.headlineSmall,
@@ -505,7 +506,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 const SizedBox(height: 16),
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

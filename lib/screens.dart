@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'design.dart';
 import 'domain.dart';
 import 'practice.dart';
 import 'core_widgets.dart';
@@ -254,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 height: 40,
                 semanticLabel: 'LiteraC logo',
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
             ],
             Expanded(
               child: Column(
@@ -264,15 +265,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     'LiteraC',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                   ),
                   Text(
                     teacher ? 'Teacher' : 'Student',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF647570),
+                      fontSize: 12,
+                      color: ReadingColors.muted,
                     ),
                   ),
                 ],
@@ -295,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (widget.repository.isDemo)
               Container(
                 width: double.infinity,
-                color: const Color(0xFFFFF2D6),
+                color: ReadingColors.raised,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 8,
@@ -303,7 +304,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 child: const Text(
                   'Demo · Sample data',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: Color(0xFF785A21)),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: ReadingColors.secondary,
+                  ),
                 ),
               ),
             if (widget.repository.offlineProfileVerifiedAt != null)
@@ -332,7 +336,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             const Icon(
                               Icons.cloud_off_outlined,
                               size: 48,
-                              color: Color(0xFF6C7A84),
+                              color: ReadingColors.muted,
                             ),
                             const SizedBox(height: 16),
                             Text(error!, textAlign: TextAlign.center),
@@ -413,12 +417,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     return [
       Text(
-        'Hello, ${user.name}.',
+        'Reading practice',
         style: Theme.of(context).textTheme.headlineMedium,
       ),
-      const SizedBox(height: 6),
-      const Text('Ready for your next read?'),
-      const SizedBox(height: 22),
+      const SizedBox(height: 8),
+      Text(
+        'For ${user.name}',
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: ReadingColors.secondary),
+      ),
+      const SizedBox(height: 24),
       Row(
         children: [
           Expanded(
@@ -453,7 +462,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.filter_list, size: 20),
-                  SizedBox(width: 6),
+                  SizedBox(width: 8),
                   Text('Filter'),
                 ],
               ),
@@ -540,19 +549,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
       if (entry.$1 == 0) {
         return Card(
-          color: const Color(0xFFF5DFCF),
+          color: ReadingColors.surface,
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(meta, style: Theme.of(context).textTheme.bodySmall),
+                ReadingLabel(meta),
                 const SizedBox(height: 12),
                 Text(
                   task.material.title,
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
                 Row(
                   children: [
                     Expanded(
@@ -584,7 +593,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
-            vertical: 10,
+            vertical: 12,
           ),
           title: Text(task.material.title),
           subtitle: Text(meta),
@@ -651,7 +660,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           children: [
             Text(room.name, style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text('${room.students.length} students'),
+            Text(
+              '${room.students.length} ${room.students.length == 1 ? 'student' : 'students'}',
+            ),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: () {
@@ -661,11 +672,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               icon: const Icon(Icons.add),
               label: const Text('Assign reading'),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
             Text('Class code', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             SelectableText(room.code),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
             Text(
               'Join requests',
               style: Theme.of(context).textTheme.titleMedium,
@@ -838,13 +849,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           (room) => Card(
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 10,
+                horizontal: 20,
+                vertical: 12,
               ),
               leading: const Icon(Icons.groups_outlined),
               title: Text(room.name),
               subtitle: Text(
-                '${room.students.length} students${requests.any((r) => r['classId'] == room.id) ? ' · Join requests' : ''}',
+                '${room.students.length} ${room.students.length == 1 ? 'student' : 'students'}${requests.any((r) => r['classId'] == room.id) ? ' · Join requests' : ''}',
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _openClass(room),
@@ -1038,10 +1049,7 @@ class _ReadingScreenState extends State<ReadingScreen>
                   Text(widget.offlineNotice!),
                   const SizedBox(height: 12),
                 ],
-                Text(
-                  'Grade ${m.grade}',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+                ReadingLabel('Grade ${m.grade} · ${m.language}'),
                 const SizedBox(height: 12),
                 if (widget.task.dueAt != null)
                   Text('Due ${calendarDate(widget.task.dueAt!)}'),
@@ -1069,6 +1077,7 @@ class _ReadingScreenState extends State<ReadingScreen>
                   ],
                 ),
                 Text(_workStatus, style: Theme.of(context).textTheme.bodySmall),
+                const Divider(height: 32),
                 const SizedBox(height: 12),
                 Text(m.passage, style: TextStyle(fontSize: size, height: 1.7)),
                 const SizedBox(height: 24),
@@ -1364,13 +1373,14 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Text(_draftStatus),
+                WorkNotice(child: Text(_draftStatus)),
                 const SizedBox(height: 8),
                 Text(
                   widget.readOnly
                       ? 'Submitted · Read only'
                       : 'You can return to the passage. Submit only when you are ready; grading requires a connection.',
                 ),
+                const SizedBox(height: 16),
                 ...widget.task.material.questions.indexed.map(
                   (entry) => Card(
                     child: Padding(
@@ -1387,6 +1397,15 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                               padding: const EdgeInsets.only(top: 8),
                               child: OutlinedButton(
                                 style: OutlinedButton.styleFrom(
+                                  disabledForegroundColor:
+                                      answers[entry.$1] == o.$1
+                                      ? ReadingColors.ink
+                                      : ReadingColors.secondary,
+                                  side: BorderSide(
+                                    color: answers[entry.$1] == o.$1
+                                        ? ReadingColors.amber
+                                        : ReadingColors.line,
+                                  ),
                                   backgroundColor: answers[entry.$1] == o.$1
                                       ? Theme.of(
                                           context,
@@ -1412,8 +1431,24 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                                         });
                                         _persistQuiz();
                                       },
-                                child: Text(
-                                  '${answers[entry.$1] == o.$1 ? "✓ " : ""}${o.$2}',
+                                child: Semantics(
+                                  selected: answers[entry.$1] == o.$1,
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      ExcludeSemantics(
+                                        child: Icon(
+                                          answers[entry.$1] == o.$1
+                                              ? Icons.check
+                                              : Icons.radio_button_unchecked,
+                                          size: 20,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(child: Text(o.$2)),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -1449,7 +1484,9 @@ class ResultScreen extends StatelessWidget {
       children: [
         if (savedAt != null)
           Text('Saved ${savedTime(savedAt!)} · May be outdated.'),
-        const Icon(Icons.task_alt, size: 56, color: Color(0xFF205B52)),
+        ReadingLabel(result.title),
+        const SizedBox(height: 24),
+        const Icon(Icons.task_alt, size: 40, color: ReadingColors.amber),
         const SizedBox(height: 16),
         Text(
           '${result.correct} / ${result.total}',
@@ -1467,7 +1504,13 @@ class ResultScreen extends StatelessWidget {
         Text('Let’s review', style: Theme.of(context).textTheme.titleLarge),
         ...result.feedback.indexed.map(
           (e) => ListTile(
-            leading: CircleAvatar(child: Text('${e.$1 + 1}')),
+            leading: SizedBox(
+              width: 24,
+              child: Text(
+                '${e.$1 + 1}',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+            ),
             title: Text(e.$2),
           ),
         ),
@@ -1969,7 +2012,7 @@ class _MaterialEditorState extends State<MaterialEditor>
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Text(_saveStatus),
+                  WorkNotice(child: Text(_saveStatus)),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: busy || _failedRestore
@@ -2059,15 +2102,22 @@ class _MaterialEditorState extends State<MaterialEditor>
                           'One word = meaning per line. Up to 20 words.',
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 24),
                   ...questions.indexed.map((entry) {
                     final q = entry.$2;
                     return Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text('Question ${entry.$1 + 1}'),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Question ${entry.$1 + 1}',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
                             const SizedBox(height: 12),
                             TextFormField(
                               key: ValueKey('question-${entry.$1}-prompt'),
@@ -2154,6 +2204,7 @@ class _MaterialEditorState extends State<MaterialEditor>
                       ),
                     );
                   }),
+                  const SizedBox(height: 16),
                   OutlinedButton(
                     onPressed: busy || questions.length >= 10
                         ? null
@@ -2165,11 +2216,13 @@ class _MaterialEditorState extends State<MaterialEditor>
                           },
                     child: const Text('Add question'),
                   ),
+                  const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: busy ? null : preview,
                     icon: const Icon(Icons.preview_outlined),
                     label: const Text('Preview material'),
                   ),
+                  const SizedBox(height: 16),
                   FilledButton(
                     onPressed: busy ? null : save,
                     child: Text(busy ? 'Publishing…' : 'Publish material'),

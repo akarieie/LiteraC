@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reading_practice/auth.dart';
 import 'package:reading_practice/screens.dart';
 import 'package:reading_practice/design.dart';
+import 'package:reading_practice/downloads_screen.dart';
 import '../test/core_fixture.dart';
 
 void main() {
@@ -60,6 +61,7 @@ void main() {
       RepaintBoundary(
         key: boundary,
         child: MaterialApp(
+          debugShowCheckedModeBanner: false,
           key: const ValueKey('teacher'),
           theme: readingTheme(),
           home: HomeScreen(repository: repo, user: teacher),
@@ -81,10 +83,22 @@ void main() {
       });
     }
 
+    await tester.runAsync(
+      () => precacheImage(
+        const AssetImage('assets/branding/logo.png'),
+        tester.element(find.byType(HomeScreen)),
+      ),
+    );
+    await tester.pumpAndSettle();
     await capture('teacher-overview');
     await tester.tap(find.text('Materials'));
     await tester.pumpAndSettle();
     await capture('teacher-materials');
+    await tester.tap(find.widgetWithText(FilledButton, 'New'));
+    await tester.pumpAndSettle();
+    await capture('material-editor');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Students'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Alex'));
@@ -109,6 +123,7 @@ void main() {
       RepaintBoundary(
         key: boundary,
         child: MaterialApp(
+          debugShowCheckedModeBanner: false,
           key: const ValueKey('student'),
           theme: readingTheme(),
           home: HomeScreen(repository: repo, user: student),
@@ -120,12 +135,13 @@ void main() {
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
     await capture('account');
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Log out'));
+    await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Log out'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Log out'));
     await tester.pumpAndSettle();
     await capture('logout-confirmation');
     await tester.tap(find.text('Stay signed in'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(320, 640);
     await tester.pumpAndSettle();
@@ -134,11 +150,54 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reading'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'To do'));
+    await tester.tap(find.byTooltip('Filter activities'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<String>, 'To do'),
+    );
     await tester.pumpAndSettle();
     await capture('student-tasks');
+    await tester.tap(find.widgetWithText(FilledButton, 'Read').first);
+    await tester.pumpAndSettle();
+    await capture('reading');
+    await tester.scrollUntilVisible(find.text('Start quiz'), 300);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Start quiz'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start quiz'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuizScreen), findsOneWidget);
+    await capture('quiz');
+    await tester.tap(find.byType(OutlinedButton).first);
+    await tester.pumpAndSettle();
+    await capture('quiz-selected');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final task = (await repo.tasks()).firstWhere(
+      (t) => t.material.id == 'news-v1',
+    );
+    await libraryFor(repo, student).save(await repo.fetchDownload(task.id));
+    await tester.tap(find.text('Saved work'));
+    await tester.pumpAndSettle();
+    await capture('saved-downloads');
+    await tester.tap(find.text('Submissions'));
+    await tester.pumpAndSettle();
+    await capture('saved-submissions');
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
     await capture('student-progress');
+    await tester.tap(find.text('Reading'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter activities'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<String>, 'Completed'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'View result').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ResultScreen), findsOneWidget);
+    await capture('result');
   });
 }

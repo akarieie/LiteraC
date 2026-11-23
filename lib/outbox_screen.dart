@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design.dart';
 import 'domain.dart';
 import 'local_work.dart';
 import 'screens.dart';
@@ -117,7 +118,7 @@ class _OutboxScreenState extends State<OutboxScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (_error != null) Text(_error!),
+        if (_error != null) WorkNotice(child: Text(_error!)),
         if (widget.outbox.storageError != null)
           Text(widget.outbox.storageError!),
         if (_records.isEmpty)
@@ -143,7 +144,7 @@ class _OutboxScreenState extends State<OutboxScreen> {
     } catch (_) {
       return Card(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -165,7 +166,7 @@ class _OutboxScreenState extends State<OutboxScreen> {
     final sending = widget.outbox.sendingId == item.id;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -242,7 +243,7 @@ class _OutboxScreenState extends State<OutboxScreen> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(item.detail),
               ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: () =>
                   item.bundle.result == null ? _review(item) : _result(item),

@@ -77,12 +77,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Hello, Alex.'), findsOneWidget);
+      expect(find.text('For Alex'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(await repo.currentUser(), isNotNull);
       expect(repo.signOutCalls, 0);
-      expect(find.text('Hello, Alex.'), findsOneWidget);
+      expect(find.text('For Alex'), findsOneWidget);
     },
   );
   testWidgets(
@@ -105,7 +105,7 @@ void main() {
       expect(find.byKey(const Key('login-email')), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Hello, Alex.'), findsNothing);
+      expect(find.text('For Alex'), findsNothing);
     },
   );
   testWidgets('failed logout leaves the authenticated workspace usable', (
@@ -121,7 +121,7 @@ void main() {
     expect(await repo.currentUser(), isNotNull);
     await tester.tap(find.text('Reading'));
     await tester.pumpAndSettle();
-    expect(find.text('Hello, Alex.'), findsOneWidget);
+    expect(find.text('For Alex'), findsOneWidget);
   });
   testWidgets(
     'profile edit updates account and dashboard; account Back keeps session',
@@ -143,7 +143,7 @@ void main() {
       expect((await repo.currentUser())!.name, 'New name');
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('Hello, New name.'), findsOneWidget);
+      expect(find.text('For New name'), findsOneWidget);
       expect(repo.signOutCalls, 0);
     },
   );

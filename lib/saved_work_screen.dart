@@ -23,9 +23,19 @@ class SavedWorkScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text(
-                'Saved work',
-                style: Theme.of(context).textTheme.headlineSmall,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Saved work',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Your reading, kept on this device',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
             ),
           ),
