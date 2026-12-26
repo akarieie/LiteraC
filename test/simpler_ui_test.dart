@@ -93,6 +93,7 @@ void main() {
     expect(find.text('Taylor'), findsOneWidget);
     expect(find.text('Morgan'), findsNothing);
     await tester.ensureVisible(find.text('Approve'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     expect(repo.approvals, ['class-demo/new-student']);

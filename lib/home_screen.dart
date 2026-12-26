@@ -5,6 +5,7 @@ import 'domain.dart';
 import 'practice.dart';
 import 'core_widgets.dart';
 import 'account_screen.dart';
+import 'assignment_tracking_screen.dart';
 import 'local_work.dart';
 import 'work_models.dart';
 import 'downloads_screen.dart';
@@ -667,7 +668,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openClass(ClassRoom room) async {
-    await showModalBottomSheet<void>(
+    final trackAssignments = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -685,13 +686,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               '${room.students.length} ${room.students.length == 1 ? 'student' : 'students'}',
             ),
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(sheetContext);
-                _assignClass(room);
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Assign reading'),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    _assignClass(room);
+                  },
+                  icon: const Icon(Icons.add),
+                  label: const Text('Assign reading'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.pop(sheetContext, true),
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: const Text('Assignment tracking'),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
             Text('Class code', style: Theme.of(context).textTheme.titleMedium),
@@ -734,6 +746,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ],
         ),
+      ),
+    );
+    if (trackAssignments != true || !mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            AssignmentTrackingScreen(room: room, repository: widget.repository),
       ),
     );
   }

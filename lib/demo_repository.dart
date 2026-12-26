@@ -161,7 +161,8 @@ class DemoRepository implements ReadingRepository {
       ? List.of(_tasks)
       : _tasks.where((t) => t.studentId == _user?.id).toList();
   @override
-  Future<List<ReadingResult>> results() async => _user?.role == UserRole.teacher
+  Future<List<ReadingResult>> results({bool gradePending = true}) async =>
+      _user?.role == UserRole.teacher
       ? List.of(_results)
       : _results.where((r) => r.studentId == _user?.id).toList();
   @override

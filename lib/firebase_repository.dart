@@ -325,8 +325,8 @@ class FirebaseReadingRepository
   }
 
   @override
-  Future<List<ReadingResult>> results() async {
-    if (_user!.role == UserRole.teacher) {
+  Future<List<ReadingResult>> results({bool gradePending = true}) async {
+    if (gradePending && _user!.role == UserRole.teacher) {
       await _gradePending();
     }
     final field = _user!.role == UserRole.teacher ? 'teacherId' : 'studentId';

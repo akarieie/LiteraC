@@ -132,7 +132,7 @@ abstract class ReadingRepository {
   Future<void> sendPasswordReset(String email);
   Future<List<ReadingMaterial>> materials();
   Future<List<ReadingTask>> tasks();
-  Future<List<ReadingResult>> results();
+  Future<List<ReadingResult>> results({bool gradePending = true});
   Future<List<ClassRoom>> classes();
   Future<void> requestJoin(String code);
   Future<List<Map<String, String>>> joinRequests();
