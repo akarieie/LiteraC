@@ -1,5 +1,7 @@
 import 'local_work.dart';
 
+const maxQuizQuestions = 50;
+
 enum UserRole { student, teacher }
 
 class ReaderUser {

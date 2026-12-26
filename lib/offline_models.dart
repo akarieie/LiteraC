@@ -91,7 +91,7 @@ OfflineDownload decodeDownload(Map<String, dynamic> data) {
           words.entries.every((e) => _text(e.key, 100) && _text(e.value, 1000)),
     );
     final rawQuestions = m['questions'] as List;
-    _require(rawQuestions.isNotEmpty && rawQuestions.length <= 10);
+    _require(rawQuestions.isNotEmpty && rawQuestions.length <= maxQuizQuestions);
     final questions = rawQuestions.map((raw) {
       final q = Map<String, dynamic>.from(raw as Map);
       _require(_text(q['prompt'], 1000));

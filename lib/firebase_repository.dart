@@ -699,6 +699,9 @@ class FirebaseReadingRepository
     required List<String> explanations,
     Map<String, String> vocabulary = const {},
   }) async {
+    if (questions.isEmpty || questions.length > maxQuizQuestions) {
+      throw ArgumentError('Choose between 1 and 50 questions.');
+    }
     final ref = _db.collection('materials').doc();
     final batch = _db.batch();
     batch.set(ref, {
@@ -716,6 +719,10 @@ class FirebaseReadingRepository
       'keys': keys,
       'explanations': explanations,
     });
+    // The rules validate each extra group against both pending documents.
+    for (var offset = 10; offset < questions.length; offset += 10) {
+      batch.set(ref.collection('checks').doc('p$offset'), {'offset': offset});
+    }
     await batch.commit();
   }
 }

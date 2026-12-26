@@ -4,7 +4,10 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'domain.dart';
 import 'practice.dart';
+
+class QuizRateLimit implements Exception {}
 
 class QuizGenerator {
   static const endpoint = String.fromEnvironment('QUIZ_API_URL');
@@ -40,6 +43,9 @@ class QuizGenerator {
           .bind(response)
           .join()
           .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 429 && route == '/generate') {
+        throw QuizRateLimit();
+      }
       final data = jsonDecode(text) as Map<String, dynamic>;
       if (response.statusCode != 200) {
         throw FormatException(data['detail'] as String);
@@ -76,21 +82,33 @@ class QuizGenerator {
   Future<List<Map<String, dynamic>>> generate(
     String passage,
     int grade,
-    String difficulty,
-  ) async {
+    String difficulty, {
+    required int count,
+    required List<String> previous,
+  }) async {
     final body = jsonEncode({
       'passage': passage,
       'grade': grade,
       'difficulty': difficulty,
+      'count': count,
+      'previous': previous,
     });
     final data = await _post('/generate', utf8.encode(body), ContentType.json);
-    return parseQuestions(data);
+    return parseQuestions(data, count: count);
   }
 
-  static List<Map<String, dynamic>> parseQuestions(Map<String, dynamic> data) {
+  static List<Map<String, dynamic>> parseQuestions(
+    Map<String, dynamic> data, {
+    int count = 5,
+  }) {
     const invalid = FormatException('Invalid quiz. Please generate again.');
     final items = data['questions'];
-    if (items is! List || items.length != 5) throw invalid;
+    if (count < 1 ||
+        count > maxQuizQuestions ||
+        items is! List ||
+        items.length != count) {
+      throw invalid;
+    }
     final prompts = <String>{};
     final result = <Map<String, dynamic>>[];
     for (final item in items) {
