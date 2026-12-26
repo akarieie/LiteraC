@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'design.dart';
 import 'domain.dart';
 import 'practice.dart';
+import 'quiz_generator.dart';
 import 'core_widgets.dart';
 import 'local_work.dart';
 import 'work_models.dart';
@@ -220,22 +221,7 @@ class _MaterialEditorState extends State<MaterialEditor>
       vocabulary.text = data['vocabulary'] as String;
       grade = data['grade'] as int;
       difficulty = data['difficulty'] as String;
-      for (final q in questions) {
-        q.dispose();
-      }
-      questions.clear();
-      for (final item in restored) {
-        final q = QuestionDraft();
-        q.prompt.text = item['prompt'] as String;
-        q.explanation.text = item['explanation'] as String;
-        q.skill = item['skill'] as String;
-        q.key = item['key'] as int;
-        for (var i = 0; i < 3; i++) {
-          q.options[i].text = (item['options'] as List)[i] as String;
-        }
-        questions.add(q);
-        _watchQuestion(q);
-      }
+      _replaceQuestions(restored);
       _restoringMaterial = false;
       setState(() {
         _loadingMaterial = false;
@@ -251,6 +237,103 @@ class _MaterialEditorState extends State<MaterialEditor>
       }
       // Keep a failed record read-only; never overwrite a corrupt saved copy.
       _failedRestore = true;
+    }
+  }
+
+  final _generator = QuizGenerator();
+  String? _operation;
+
+  void _replaceQuestions(List<Map<String, dynamic>> restored) {
+    final previous = questions.toList();
+    questions.clear();
+    for (final item in restored) {
+      final q = QuestionDraft();
+      q.prompt.text = item['prompt'] as String;
+      q.explanation.text = item['explanation'] as String;
+      q.skill = item['skill'] as String;
+      q.key = item['key'] as int;
+      for (var i = 0; i < 3; i++) {
+        q.options[i].text = (item['options'] as List)[i] as String;
+      }
+      questions.add(q);
+      _watchQuestion(q);
+    }
+    // Let mounted fields detach from their controllers before disposal.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final q in previous) {
+        q.dispose();
+      }
+    });
+  }
+
+  Future<void> _useGenerator({required bool pdf}) async {
+    if (busy) return;
+    final story = passage.text.trim();
+    if (!pdf && (story.isEmpty || story.length > 20000)) {
+      message(context, 'Enter a passage of up to 20,000 characters.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        scrollable: true,
+        title: Text(pdf ? 'Import a PDF?' : 'Generate five questions?'),
+        content: Text(
+          pdf
+              ? 'The quiz server will extract text from your PDF. This replaces '
+                    'the passage and clears existing questions on success. '
+                    'Review the text before generating.'
+              : 'Send this passage, grade and difficulty to Groq? Five new '
+                    'questions will replace the current questions on success. '
+                    'Review the answers and explanations before publishing.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(pdf ? 'Choose PDF' : 'Generate'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || approved != true || busy) return;
+    setState(() {
+      busy = true;
+      _operation = pdf ? 'Reading PDF…' : 'Generating questions…';
+    });
+    try {
+      if (pdf) {
+        final text = await _generator.importPdf();
+        if (!mounted || text == null) return;
+        passage.text = text;
+        _replaceQuestions([]);
+        questions.add(QuestionDraft());
+        _watchQuestion(questions.first);
+        message(context, 'Check the passage, then tap Generate questions.');
+      } else {
+        final items = await _generator.generate(story, grade, difficulty);
+        if (!mounted) return;
+        _replaceQuestions(items);
+        message(context, 'Five questions added. Review and edit them below.');
+      }
+      _scheduleMaterial();
+    } on FormatException catch (error) {
+      if (mounted) message(context, error.message);
+    } catch (_) {
+      if (mounted) {
+        message(context, 'Check your connection and try again.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          _operation = null;
+        });
+      }
     }
   }
 
@@ -577,6 +660,23 @@ class _MaterialEditorState extends State<MaterialEditor>
                     decoration: const InputDecoration(labelText: 'Passage'),
                   ),
                   const SizedBox(height: 12),
+                  if (!widget.repository.isDemo) ...[
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : () => _useGenerator(pdf: true),
+                      icon: const Icon(Icons.picture_as_pdf_outlined),
+                      label: const Text('Import PDF'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: busy ? null : () => _useGenerator(pdf: false),
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: const Text('Generate questions'),
+                    ),
+                    if (_operation != null) ...[
+                      const LinearProgressIndicator(),
+                      Text(_operation!),
+                    ],
+                    const SizedBox(height: 12),
+                  ],
                   TextFormField(
                     key: const Key('material-vocabulary'),
                     controller: vocabulary,
@@ -595,6 +695,7 @@ class _MaterialEditorState extends State<MaterialEditor>
                   ...questions.indexed.map((entry) {
                     final q = entry.$2;
                     return Card(
+                      key: ObjectKey(q),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -714,7 +815,11 @@ class _MaterialEditorState extends State<MaterialEditor>
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: busy ? null : save,
-                    child: Text(busy ? 'Publishing…' : 'Publish material'),
+                    child: Text(
+                      busy && _operation == null
+                          ? 'Publishing…'
+                          : 'Publish material',
+                    ),
                   ),
                 ],
               ),
