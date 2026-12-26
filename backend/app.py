@@ -7,8 +7,11 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+load_dotenv(Path(__file__).with_name(".env"), override=False)
 
 app = FastAPI()
 PROJECT = os.getenv("FIREBASE_PROJECT_ID", "reading-1eb24")

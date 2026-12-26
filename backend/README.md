@@ -9,7 +9,13 @@ From the repository root on Windows with Python 3.11+ and PowerShell:
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
-$env:GROQ_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Groq key' -AsSecureString)).Password
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+notepad.exe backend/.env
+```
+
+Paste your new key after `GROQ_API_KEY=` in `backend/.env`, save, then start the server. Restart it after editing the file. An existing environment variable takes precedence. Git ignores the local file. Keep `backend/.env.example` blank.
+
+```powershell
 .\.venv\Scripts\python.exe -m uvicorn app:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
