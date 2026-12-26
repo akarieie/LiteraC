@@ -242,6 +242,65 @@ class _MaterialEditorState extends State<MaterialEditor>
 
   final _generator = QuizGenerator();
   String? _operation;
+  int _count = 5;
+  final _pending = <Map<String, dynamic>>[];
+  (String, int, String, int)? _pendingSource;
+  bool _cancelGeneration = false;
+
+  Future<void> _generateQuestions(String story) async {
+    final source = (story, grade, difficulty, _count);
+    if (_pendingSource != source) {
+      _pending.clear();
+      _pendingSource = source;
+    }
+    _cancelGeneration = false;
+    var retried = false;
+    while (_pending.length < _count) {
+      final remaining = _count - _pending.length;
+      final previous = _pending.map((q) => q['prompt'] as String).toList();
+      setState(() => _operation = 'Generated ${_pending.length} of $_count…');
+      final List<Map<String, dynamic>> batch;
+      try {
+        batch = await _generator.generate(
+          story,
+          grade,
+          difficulty,
+          count: remaining > 5 ? 5 : remaining,
+          previous: previous,
+        );
+      } on QuizRateLimit {
+        if (!mounted || _cancelGeneration) return;
+        if (retried) {
+          throw const FormatException(
+            'Groq limit reached. Tap Generate later to resume in this editor.',
+          );
+        }
+        retried = true;
+        for (var seconds = 60; seconds > 0; seconds--) {
+          if (!mounted || _cancelGeneration) return;
+          setState(() => _operation = 'Groq limit. Retrying in ${seconds}s…');
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+        if (!mounted || _cancelGeneration) return;
+        continue;
+      }
+      retried = false;
+      if (!mounted || _cancelGeneration) return;
+      final seen = previous.map((s) => s.trim().toLowerCase()).toSet();
+      for (final q in batch) {
+        if (seen.add((q['prompt'] as String).trim().toLowerCase())) {
+          _pending.add(q);
+        }
+      }
+      if (_pending.length == previous.length) {
+        throw const FormatException('Repeated questions. Try a longer story.');
+      }
+    }
+    _replaceQuestions(_pending);
+    _pending.clear();
+    _scheduleMaterial();
+    message(context, 'Generated $_count. Review and edit the questions below.');
+  }
 
   void _replaceQuestions(List<Map<String, dynamic>> restored) {
     final previous = questions.toList();
@@ -274,19 +333,24 @@ class _MaterialEditorState extends State<MaterialEditor>
       return;
     }
     FocusScope.of(context).unfocus();
+    final resume =
+        !pdf &&
+        _pending.isNotEmpty &&
+        _pendingSource == (story, grade, difficulty, _count);
+    final progress = resume ? ' Resume at ${_pending.length} of $_count.' : '';
     final approved = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         scrollable: true,
-        title: Text(pdf ? 'Import a PDF?' : 'Generate five questions?'),
+        title: Text(pdf ? 'Import a PDF?' : 'Generate $_count?'),
         content: Text(
           pdf
               ? 'The quiz server will extract text from your PDF. This replaces '
                     'the passage and clears existing questions on success. '
                     'Review the text before generating.'
-              : 'Send this passage, grade and difficulty to Groq? Five new '
-                    'questions will replace the current questions on success. '
-                    'Review the answers and explanations before publishing.',
+              : 'Send the passage, grade and difficulty to Groq? '
+                    'The new quiz replaces current questions only when ready. '
+                    'Review each answer before publishing.$progress',
         ),
         actions: [
           TextButton(
@@ -309,20 +373,21 @@ class _MaterialEditorState extends State<MaterialEditor>
       if (pdf) {
         final text = await _generator.importPdf();
         if (!mounted || text == null) return;
+        _pending.clear();
         passage.text = text;
         _replaceQuestions([]);
         questions.add(QuestionDraft());
         _watchQuestion(questions.first);
         message(context, 'Check the passage, then tap Generate questions.');
       } else {
-        final items = await _generator.generate(story, grade, difficulty);
-        if (!mounted) return;
-        _replaceQuestions(items);
-        message(context, 'Five questions added. Review and edit them below.');
+        await _generateQuestions(story);
+        return;
       }
       _scheduleMaterial();
     } on FormatException catch (error) {
-      if (mounted) message(context, error.message);
+      if (mounted && (pdf || !_cancelGeneration)) {
+        message(context, error.message);
+      }
     } catch (_) {
       if (mounted) {
         message(context, 'Check your connection and try again.');
@@ -575,6 +640,22 @@ class _MaterialEditorState extends State<MaterialEditor>
         widget.draftId == null ? 'Create reading material' : 'Edit saved draft',
       ),
     ),
+    bottomNavigationBar: busy && _operation != null
+        ? SafeArea(
+            child: ListTile(
+              title: Text(_operation!),
+              trailing: _operation == 'Reading PDF…'
+                  ? null
+                  : TextButton(
+                      onPressed: () => setState(() {
+                        _cancelGeneration = true;
+                        _operation = 'Stopping…';
+                      }),
+                      child: const Text('Stop'),
+                    ),
+            ),
+          )
+        : null,
     body: _loadingMaterial
         ? const Center(child: CircularProgressIndicator())
         : AbsorbPointer(
@@ -666,15 +747,31 @@ class _MaterialEditorState extends State<MaterialEditor>
                       icon: const Icon(Icons.picture_as_pdf_outlined),
                       label: const Text('Import PDF'),
                     ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<int>(
+                      key: const Key('quiz-count'),
+                      initialValue: _count,
+                      decoration: const InputDecoration(
+                        labelText: 'Number of questions (1–50)',
+                      ),
+                      menuMaxHeight: 320,
+                      items: List.generate(
+                        maxQuizQuestions,
+                        (i) => DropdownMenuItem(
+                          value: i + 1,
+                          child: Text('${i + 1}'),
+                        ),
+                      ),
+                      onChanged: busy
+                          ? null
+                          : (value) => setState(() => _count = value!),
+                    ),
                     FilledButton.tonalIcon(
                       onPressed: busy ? null : () => _useGenerator(pdf: false),
                       icon: const Icon(Icons.auto_awesome_outlined),
                       label: const Text('Generate questions'),
                     ),
-                    if (_operation != null) ...[
-                      const LinearProgressIndicator(),
-                      Text(_operation!),
-                    ],
+                    if (_operation != null) const LinearProgressIndicator(),
                     const SizedBox(height: 12),
                   ],
                   TextFormField(
@@ -796,7 +893,7 @@ class _MaterialEditorState extends State<MaterialEditor>
                   }),
                   const SizedBox(height: 16),
                   OutlinedButton(
-                    onPressed: busy || questions.length >= 10
+                    onPressed: busy || questions.length >= maxQuizQuestions
                         ? null
                         : () {
                             final q = QuestionDraft();

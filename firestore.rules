@@ -17,44 +17,114 @@ service cloud.firestore {
         q.options[0] is string && q.options[1] is string && q.options[2] is string &&
         q.skill in ['Main idea', 'Supporting details', 'Inference', 'Vocabulary'];
     }
-    function validQuestions(q) {
-      return q is list && q.size() >= 1 && q.size() <= 10 &&
-        (q.size() <= 0 || validQuestion(q[0])) &&
-        (q.size() <= 1 || validQuestion(q[1])) &&
-        (q.size() <= 2 || validQuestion(q[2])) &&
-        (q.size() <= 3 || validQuestion(q[3])) &&
-        (q.size() <= 4 || validQuestion(q[4])) &&
-        (q.size() <= 5 || validQuestion(q[5])) &&
-        (q.size() <= 6 || validQuestion(q[6])) &&
-        (q.size() <= 7 || validQuestion(q[7])) &&
-        (q.size() <= 8 || validQuestion(q[8])) &&
-        (q.size() <= 9 || validQuestion(q[9]));
+    // Each write checks at most ten complete question records. Larger
+    // quizzes include immutable validation markers in the publish batch.
+    function validPage(q, start) {
+      let n = q.size() - start;
+      return n > 0 &&
+        (n <= 0 || validQuestion(q[start + 0])) &&
+        (n <= 1 || validQuestion(q[start + 1])) &&
+        (n <= 2 || validQuestion(q[start + 2])) &&
+        (n <= 3 || validQuestion(q[start + 3])) &&
+        (n <= 4 || validQuestion(q[start + 4])) &&
+        (n <= 5 || validQuestion(q[start + 5])) &&
+        (n <= 6 || validQuestion(q[start + 6])) &&
+        (n <= 7 || validQuestion(q[start + 7])) &&
+        (n <= 8 || validQuestion(q[start + 8])) &&
+        (n <= 9 || validQuestion(q[start + 9]));
+    }
+    function validKeyPage(k, start) {
+      let n = k.keys.size() - start;
+      return n > 0 &&
+        (n <= 0 || (k.keys[start + 0] is int && k.explanations[start + 0] is string)) &&
+        (n <= 1 || (k.keys[start + 1] is int && k.explanations[start + 1] is string)) &&
+        (n <= 2 || (k.keys[start + 2] is int && k.explanations[start + 2] is string)) &&
+        (n <= 3 || (k.keys[start + 3] is int && k.explanations[start + 3] is string)) &&
+        (n <= 4 || (k.keys[start + 4] is int && k.explanations[start + 4] is string)) &&
+        (n <= 5 || (k.keys[start + 5] is int && k.explanations[start + 5] is string)) &&
+        (n <= 6 || (k.keys[start + 6] is int && k.explanations[start + 6] is string)) &&
+        (n <= 7 || (k.keys[start + 7] is int && k.explanations[start + 7] is string)) &&
+        (n <= 8 || (k.keys[start + 8] is int && k.explanations[start + 8] is string)) &&
+        (n <= 9 || (k.keys[start + 9] is int && k.explanations[start + 9] is string));
+    }
+    function validQuestions(id, q) {
+      return q is list && q.size() <= 50 && validPage(q, 0) &&
+        (q.size() <= 10 || getAfter(/databases/$(database)/documents/materials/$(id)/checks/p10).data.offset == 10) &&
+        (q.size() <= 20 || getAfter(/databases/$(database)/documents/materials/$(id)/checks/p20).data.offset == 20) &&
+        (q.size() <= 30 || getAfter(/databases/$(database)/documents/materials/$(id)/checks/p30).data.offset == 30) &&
+        (q.size() <= 40 || getAfter(/databases/$(database)/documents/materials/$(id)/checks/p40).data.offset == 40);
     }
     function validKeys(k, n) {
-      return k.keys is list && k.explanations is list && k.keys.size() == n && k.explanations.size() == n &&
-        (n <= 0 || (k.keys[0] is int && k.keys[0] in [0,1,2] && k.explanations[0] is string)) &&
-        (n <= 1 || (k.keys[1] is int && k.keys[1] in [0,1,2] && k.explanations[1] is string)) &&
-        (n <= 2 || (k.keys[2] is int && k.keys[2] in [0,1,2] && k.explanations[2] is string)) &&
-        (n <= 3 || (k.keys[3] is int && k.keys[3] in [0,1,2] && k.explanations[3] is string)) &&
-        (n <= 4 || (k.keys[4] is int && k.keys[4] in [0,1,2] && k.explanations[4] is string)) &&
-        (n <= 5 || (k.keys[5] is int && k.keys[5] in [0,1,2] && k.explanations[5] is string)) &&
-        (n <= 6 || (k.keys[6] is int && k.keys[6] in [0,1,2] && k.explanations[6] is string)) &&
-        (n <= 7 || (k.keys[7] is int && k.keys[7] in [0,1,2] && k.explanations[7] is string)) &&
-        (n <= 8 || (k.keys[8] is int && k.keys[8] in [0,1,2] && k.explanations[8] is string)) &&
-        (n <= 9 || (k.keys[9] is int && k.keys[9] in [0,1,2] && k.explanations[9] is string));
+      return k.keys is list && k.explanations is list && k.keys.size() == n &&
+        k.explanations.size() == n && k.keys.hasOnly([0,1,2]) && validKeyPage(k, 0);
     }
     function validAnswers(a, n) {
-      return a is list && a.size() == n &&
-        (n <= 0 || (a[0] is int && a[0] >= 0 && a[0] <= 2)) &&
-        (n <= 1 || (a[1] is int && a[1] >= 0 && a[1] <= 2)) &&
-        (n <= 2 || (a[2] is int && a[2] >= 0 && a[2] <= 2)) &&
-        (n <= 3 || (a[3] is int && a[3] >= 0 && a[3] <= 2)) &&
-        (n <= 4 || (a[4] is int && a[4] >= 0 && a[4] <= 2)) &&
-        (n <= 5 || (a[5] is int && a[5] >= 0 && a[5] <= 2)) &&
-        (n <= 6 || (a[6] is int && a[6] >= 0 && a[6] <= 2)) &&
-        (n <= 7 || (a[7] is int && a[7] >= 0 && a[7] <= 2)) &&
-        (n <= 8 || (a[8] is int && a[8] >= 0 && a[8] <= 2)) &&
-        (n <= 9 || (a[9] is int && a[9] >= 0 && a[9] <= 2));
+      return a is list && a.size() == n && n <= 50 && a.hasOnly([0,1,2]) &&
+        (n <= 0 || a[0] is int) &&
+        (n <= 1 || a[1] is int) &&
+        (n <= 2 || a[2] is int) &&
+        (n <= 3 || a[3] is int) &&
+        (n <= 4 || a[4] is int) &&
+        (n <= 5 || a[5] is int) &&
+        (n <= 6 || a[6] is int) &&
+        (n <= 7 || a[7] is int) &&
+        (n <= 8 || a[8] is int) &&
+        (n <= 9 || a[9] is int) &&
+        (n <= 10 || a[10] is int) &&
+        (n <= 11 || a[11] is int) &&
+        (n <= 12 || a[12] is int) &&
+        (n <= 13 || a[13] is int) &&
+        (n <= 14 || a[14] is int) &&
+        (n <= 15 || a[15] is int) &&
+        (n <= 16 || a[16] is int) &&
+        (n <= 17 || a[17] is int) &&
+        (n <= 18 || a[18] is int) &&
+        (n <= 19 || a[19] is int) &&
+        (n <= 20 || a[20] is int) &&
+        (n <= 21 || a[21] is int) &&
+        (n <= 22 || a[22] is int) &&
+        (n <= 23 || a[23] is int) &&
+        (n <= 24 || a[24] is int) &&
+        (n <= 25 || a[25] is int) &&
+        (n <= 26 || a[26] is int) &&
+        (n <= 27 || a[27] is int) &&
+        (n <= 28 || a[28] is int) &&
+        (n <= 29 || a[29] is int) &&
+        (n <= 30 || a[30] is int) &&
+        (n <= 31 || a[31] is int) &&
+        (n <= 32 || a[32] is int) &&
+        (n <= 33 || a[33] is int) &&
+        (n <= 34 || a[34] is int) &&
+        (n <= 35 || a[35] is int) &&
+        (n <= 36 || a[36] is int) &&
+        (n <= 37 || a[37] is int) &&
+        (n <= 38 || a[38] is int) &&
+        (n <= 39 || a[39] is int) &&
+        (n <= 40 || a[40] is int) &&
+        (n <= 41 || a[41] is int) &&
+        (n <= 42 || a[42] is int) &&
+        (n <= 43 || a[43] is int) &&
+        (n <= 44 || a[44] is int) &&
+        (n <= 45 || a[45] is int) &&
+        (n <= 46 || a[46] is int) &&
+        (n <= 47 || a[47] is int) &&
+        (n <= 48 || a[48] is int) &&
+        (n <= 49 || a[49] is int);
+    }
+    match /materials/{id}/checks/{page} {
+      function checkPage(offset) {
+        let m = getAfter(/databases/$(database)/documents/materials/$(id)).data;
+        let k = getAfter(/databases/$(database)/documents/answerKeys/$(id)).data;
+        return m.teacherId == request.auth.uid && k.teacherId == request.auth.uid &&
+          validPage(m.questions, offset) && validKeyPage(k, offset);
+      }
+      allow create: if teacher() && request.resource.data.keys().hasOnly(['offset']) &&
+        request.resource.data.offset is int &&
+        ((page == 'p10' && request.resource.data.offset == 10) ||
+         (page == 'p20' && request.resource.data.offset == 20) ||
+         (page == 'p30' && request.resource.data.offset == 30) ||
+         (page == 'p40' && request.resource.data.offset == 40)) &&
+        checkPage(request.resource.data.offset);
     }
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
@@ -116,7 +186,7 @@ service cloud.firestore {
         request.resource.data.teacherId == request.auth.uid && text(request.resource.data.title, 200) && text(request.resource.data.passage, 20000) &&
         request.resource.data.grade is int && request.resource.data.grade >= 7 && request.resource.data.grade <= 10 &&
         request.resource.data.difficulty in ['Introductory','Developing','Challenging'] && request.resource.data.language == 'English' &&
-        request.resource.data.vocabulary is map && request.resource.data.vocabulary.size() <= 20 && validQuestions(request.resource.data.questions) &&
+        request.resource.data.vocabulary is map && request.resource.data.vocabulary.size() <= 20 && validQuestions(id, request.resource.data.questions) &&
         getAfter(/databases/$(database)/documents/answerKeys/$(id)).data.teacherId == request.auth.uid;
       allow update, delete: if false;
     }

@@ -62,3 +62,28 @@ class QuizTests(unittest.TestCase):
         self.assertEqual(generate().status_code, 502)
         post.return_value = response({}, 429)
         self.assertEqual(client.post("/generate", headers=headers, json=story).status_code, 429)
+
+    @patch.dict("os.environ", {"GROQ_API_KEY": "fake"}, clear=True)
+    @patch("app.httpx.AsyncClient.post")
+    def test_question_counts(self, post):
+        async def reply(url, **kwargs):
+            messages = kwargs["json"]["messages"]
+            start = len(json.loads(messages[1]["content"]).get("previous", []))
+            count = int(messages[0]["content"].split("exactly ")[1].split()[0])
+            items = [dict(prompt=f"Question {start+i}", options=["A", "B", "C"],
+                          key=0, explanation="Evidence", skill="Main idea")
+                     for i in range(count)]
+            return response({"choices": [{"message": {"content": json.dumps({"questions": items})}}]})
+
+        post.side_effect = reply
+        for count in [0, -1, 51, 1.5, True, "20"]:
+            result = client.post("/generate", headers=headers, json={**story, "count": count})
+            self.assertEqual(result.status_code, 422)
+        post.assert_not_called()
+        for count in [1, 7, 20, 49, 50]:
+            result = client.post("/generate", headers=headers, json={**story, "count": count})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(len({q["prompt"] for q in result.json()["questions"]}), count)
+        result = client.post("/generate", headers=headers,
+                             json={**story, "count": 2, "previous": ["A"] * 49})
+        self.assertEqual(result.status_code, 422)

@@ -86,7 +86,7 @@ List<Map<String, dynamic>> restoreMaterialDraft(Map<String, dynamic> data) {
       ].contains(data['difficulty']) ||
       questions is! List ||
       questions.isEmpty ||
-      questions.length > 10) {
+      questions.length > maxQuizQuestions) {
     throw const FormatException('Invalid material draft.');
   }
   return questions.map((q) {
